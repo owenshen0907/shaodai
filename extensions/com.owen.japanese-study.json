@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "id": "com.owen.japanese-study",
+  "name": "日语学习",
+  "version": "1.0.0",
+  "author": "Owen",
+  "summary": "选中日语就能拆解、注音、造句。用你在顺手里设置的 AI 服务。",
+  "actions": [
+    {
+      "id": "break-down",
+      "title": "拆解句子",
+      "symbol": "text.magnifyingglass",
+      "kind": "ai",
+      "template": "用简体中文拆解这段日语：逐句给出假名读音、整句意思，再列出值得学的词（原形、读音、词性、意思）和语法点（接续、含义）。只讲这段里真正出现的内容。"
+    },
+    {
+      "id": "furigana",
+      "title": "标注读音",
+      "symbol": "textformat.abc",
+      "kind": "ai",
+      "template": "给这段日语里的汉字标注假名读音，写成「漢字（かんじ）」的形式，其余内容保持原样。只输出结果。"
+    },
+    {
+      "id": "polite",
+      "title": "改成敬语",
+      "symbol": "person.2",
+      "kind": "ai",
+      "template": "把这段日语改成适合商务邮件的敬语，意思不变。先输出改好的文字，再用简体中文说明改了哪里、为什么。"
+    }
+  ]
+}

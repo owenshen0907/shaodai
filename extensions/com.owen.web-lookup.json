@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "id": "com.owen.web-lookup",
+  "name": "常用查询",
+  "version": "1.0.0",
+  "author": "Owen",
+  "summary": "必应、GitHub、Weblio 和地图。",
+  "actions": [
+    { "id": "bing", "title": "必应", "symbol": "magnifyingglass", "kind": "url", "template": "https://cn.bing.com/search?q={text}" },
+    { "id": "github", "title": "GitHub", "symbol": "chevron.left.forwardslash.chevron.right", "kind": "url", "template": "https://github.com/search?q={text}&type=repositories" },
+    { "id": "weblio", "title": "Weblio", "symbol": "character.book.closed", "kind": "url", "template": "https://www.weblio.jp/content/{text}" },
+    { "id": "maps", "title": "地图", "symbol": "map", "kind": "url", "template": "maps://?q={text}" }
+  ]
+}

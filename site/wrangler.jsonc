@@ -1,0 +1,11 @@
+{
+  // 静态文件加一个转 https 的小脚本，没有后台。
+  "name": "shunshou-site",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  // 只有打开页面时经过脚本，样式和图片直接给。
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/"] },
+  "routes": [{ "pattern": "shunshou.waytoagi.si", "custom_domain": true }]
+}

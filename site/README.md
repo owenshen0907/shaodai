@@ -1,0 +1,35 @@
+# 顺手下载页
+
+静态页，三个文件：`public/index.html`、`site.css`、`site.js`。没有构建步骤。`worker.js` 只把 http 转到 https，免得下载链接在半路被改。
+
+- 本地看：`python3 -m http.server 3018 --bind 127.0.0.1 --directory site/public`
+- 检查：`scripts/check_site.py`（间距刻度、引用的文件、版本和下载按钮），已接进 `scripts/check.sh`。
+- 图片是应用用示例数据出的预览图（`--render-previews`），不要换成真实截图。
+
+## 放在哪
+
+`https://shunshou.waytoagi.si/`，2026-12-23 上线。域名在 Cloudflare，页面是独立的 Worker `shunshou-site`，配置在 `wrangler.jsonc`。安装包仍放阿里云 OSS，应用内升级也读那里，不受这个域名影响。
+
+只有维护者能部署。先提交，再在 `site/` 里：
+
+1. `npx wrangler deploy --dry-run` 试跑，再 `npx wrangler deploy --message "下载页 <提交>"`。
+2. 刚部署完的约一分钟里，有的请求会返回 500（首次部署时遇到过，之后连续请求正常）。等稳定了再核对。
+3. 不带登录核对：http 会转到 https、线上文件和提交的一致、下载到的安装包和页面上的 SHA-256 一致。
+
+退回上一版：`npx wrangler deployments list` 找到版本，`npx wrangler rollback <版本>`；或者切到旧提交重新部署。整站下线要在 Cloudflare 后台移除这个 Worker 的域名。
+
+## 换版本
+
+现在给的是 0.7.0 构建 5。新版本公证并公开后，先匿名下载，核对签名、公证、架构和 SHA-256，再改首屏和安装两处下载链接、大小、版本号、校验值和「有什么变化」。链接指向这个版本固定的安装包，不要指向 `latest.json`。还没公开时，把两处按钮换成 `<span class="download" data-pending>`，不给链接。
+
+## 间距和布局
+
+| 规则 | 取自 |
+| --- | --- |
+| 间距只用 4 8 12 16 24 32 48 64 96 | Fluent 2 的 4px 体系、IBM Carbon 的刻度 |
+| 控件内 4–12，段落间 16–24，内容块之间 32–64，板块之间 64 或 96 | Atlassian 的小、中、大三档；96 取自 Carbon |
+| 内容最宽 1296（含边距），12 栏，图占 8 栏、字占 4 栏，下面三栏对齐同一组线 | Atlassian 的固定宽栅格、Ant Design 的栅格思路 |
+| 600、840、1200 换布局：一栏、左右排、三栏 | Material 3 的断点 |
+| 最重要的内容靠上靠左，下载按钮挨着说明 | Apple HIG、Material 3 |
+| 用距离分组，只有能点开的列表画线 | Fluent 2、Material 3 |
+| 能点的至少 44 高 | Fluent 2 的网页标准 |

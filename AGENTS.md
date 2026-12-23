@@ -1,0 +1,65 @@
+# 顺手（shunshou）接手说明
+
+纯 SwiftPM 工程，没有 Xcode 工程文件和第三方依赖。边界、身份和交付方式见 [docs/development/project-profile.md](docs/development/project-profile.md)。
+
+## 目录
+
+- `Sources/ShunshouCore/`：不依赖界面的逻辑——动作库与岗位模板、九宫格布局、手势判断、快捷键表、文字处理、扩展解析、弹窗定位、剪贴板解析与存储、更新说明的解析与判断、快捷键建议、今日小结、免打扰名单、AI 请求。改这里要带单元测试。
+- `Sources/Shunshou/`：应用本身，默认在主线程；辅助功能调用都放在 `AXReader`（actor）里。
+- 设置：每页一个 `…Page`，由 `SettingsView.swift` 的侧栏切换；页面用 `SettingsKit.swift` 的 `Page`、`Block`、`Row` 拼，不要另写样式。
+- 截图：`Capture*.swift`。选区、标注和工具条位置的判断在 `ShunshouCore/Capture.swift`，`CaptureView` 只管收事件和画。屏幕上看到的和存下来的都走 `CaptureRenderer`。
+- 系统动作：清单在 `ShunshouCore/SystemAction.swift`，做法在 `SystemControl.swift`。
+- 访达右键菜单：摆什么由 `ShunshouCore/FinderMenu.swift` 决定，`FinderMenuHost` 执行；`Sources/ShunshouFinder/` 是沙盒里的扩展，只传话，不要往里加逻辑。空白文档的底子由 `scripts/make_templates.py` 生成。
+- `App/Art/`：空状态的小插画，每张拆成墨色和球两个蒙版，颜色由 `Look.swift` 的 `Artwork` 上。
+- `site/`：下载页，纯静态，说明和间距规则见 [site/README.md](site/README.md)。
+- `Tests/`：剪贴板测试用独立命名的剪贴板，不碰系统剪贴板；AI 测试用假网络层。
+
+## 动作怎么走
+
+所有动作只有一个出口 `ActionRunner`，工具条、九宫格、历史面板都调它。布局由 `GridLayout` 查找，手势由 `GestureEngine`（纯状态机）判断，`InputTap` 只负责收发系统事件。快捷键由 `HotKeyCenter` 注册；清理别家的键、抢被独占的键、录制都在 `InputTap`。设计和取舍见 [docs/design/interaction.md](docs/design/interaction.md)。
+
+## 取词顺序
+
+1. 焦点控件的选中文字 → 2. 网页的 Text Marker → 3. 按菜单里的「拷贝」 → 4. 仅 Chromium / Electron 且找不到菜单时模拟 ⌘C。
+
+第 3、4 步会借用剪贴板，必须经过 `ClipboardBorrower`，它负责全部类型的备份、归还和不进历史。密码框、`noCopyFallback` 里的应用不走第 3、4 步。
+
+## 容易踩的坑
+
+- 全局监听会收到我们自己模拟的按键，要用 `Keyboard.isOurs` 排除。
+- 松开鼠标时要确认指针下是当前应用的窗口，否则截图框选会被当成划词。
+- 借用剪贴板期间用户自己按了 ⌘C，就不能再归还旧内容。
+- 能不能操作某个应用用 `Access.allows`。macOS 27.3 起 `AXIsProcessTrusted()` 只说明至少允许了一个应用。
+- 全局快捷键只用独占方式注册。失败后不能退回普通方式：看似成功，按了没反应。
+- 九宫格按住左 ⌥ 收字母，会和用户设的 ⌥＋字母撞上。自己注册的快捷键必须传给 `InputTap` 的 `owned`，由它让路。
+- 屏幕角上的锁屏、睡眠要停久一点再执行（`EdgeDetector.slow`），解锁和唤醒后要调 `settle()`，否则会反复锁屏。
+- 连点两下（`Trigger.tap`）会拦下点击，没放动作的位置必须是空的，不能落回九宫格那一层。
+- 访达扩展的消息端口谁都能发：只接受菜单里真摆出来的编号（`FinderMenu.allows`），不要加能执行命令或打开任意网址的项。
+- 日历只有“仅添加”权限，写进去就删不掉。撤销只能做在写入之前。
+- 系统识别日期时会丢掉「明年」、把「下下周三」认成下周三。不问就写进日历之前，要先过 `EventDraft.isClear`。
+- 自己模拟功能键、方向键要用 `KeyCombo.flags`，少了 Fn 标记系统不认。
+- 面板的颜色、按钮、筛选、空状态统一用 `Look.swift`，不要各写一份。
+- 工程里的 `GridLayout` 和 SwiftUI 的同名，界面文件里要写 `ShunshouCore.GridLayout`。
+- 岗位模板只引用动作编号。改动作编号会让用户的布局、快捷键失效。
+- `InputTap` 的回调跑在独立线程，会拖慢整个系统的输入，里面不能做耗时的事。
+- 缩小图片用 `ImageCodec.downscaled`。系统的缩略图接口和画布缩放都会在进程里缓存最近 32 张，不会释放。
+- 截图遮罩的视图拿着整屏的大图，闭包里不要直接抓它，否则放不掉。
+- 遮罩盖着时手势和自己的快捷键都停用（`CaptureController.isActive`）；退出的路要一直留着：Esc、右键、换屏幕都能收起。
+- 界面收起要把 `contentView` 放掉，不能只隐藏，否则几十兆内存一直占着。
+- 必须用固定身份签名。临时签名每次重编都会丢掉系统授权。
+- 在线升级只信开发者签名，不信更新说明。先验安装包签名再打开它，换之前再验一次；不要为了省事跳过。
+- 安装包不能挂在系统临时目录里，系统会拒绝正常打开的应用去读。凡是和系统授权有关的自检，都要用 `open` 启动；从终端直接运行会借用终端的权限，测不出来。
+- 改 Bundle ID 或签名团队后，老版本认不出新版本，在线升级会断，只能让用户手动装一次。
+- 任何日志、报错都不能带选中内容、剪贴板内容和密钥。
+
+## 检查
+
+- `scripts/check.sh`：编译和全部测试。
+- 看界面：`"$(swift build --show-bin-path)/Shunshou" --render-previews <目录>`，用示例数据出图，不读真实历史。后面再跟一个词，只出名字以它开头的，如 `settings-`、`capture`。
+- 量内存：同一个程序加 `--measure-memory`，用示例数据，不碰真实历史和系统剪贴板。
+- 验在线升级：打包后跑 `scripts/update_drill.sh`，在本机起更新源真的升级一次，约 20 秒。改 `Updater.swift`、`UpdateFeed.swift` 或打包脚本后必跑。
+- 验快捷键：同一个程序加 `--check-shortcuts`，真的发按键，要有授权。改 `HotKeyCenter`、`InputTap`、`ShortcutProbe` 后必跑。
+- 验截图：同一个程序加 `--check-capture`，真的取一次屏幕、盖一次遮罩，两秒内收起，画面不留。要有录屏授权，从终端运行借的是终端的。改 `Capture*.swift` 后必跑。
+- 验右键菜单：`dist/顺手.app/Contents/MacOS/Shunshou --check-finder`，在扩展自己的沙盒里问一次菜单。改 `FinderMenu*.swift`、`Sources/ShunshouFinder/` 或两份 `App/Finder*` 后必跑。
+- 看授权：`open -n -W dist/顺手.app --stdout <文件> --args --diagnose`。
+- 取词、粘贴、悬停效果只能在授权后的真机上验，单元测试覆盖不到。
