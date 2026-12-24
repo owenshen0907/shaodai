@@ -2,7 +2,7 @@
 
 ## 工程与入口
 
-- 仓库：`github.com/owenshen0907/shaodai`（发布 0.8.0 时从 `shunshou` 改名），主线 `main`
+- 仓库：`github.com/owenshen0907/shaodai`（2026-12-25 从 `shunshou` 改名，旧地址会自动转过来），主线 `main`
 - 接手文档：`AGENTS.md`；没有服务端，因此没有 API 契约；下载页的部署和回退见 `site/README.md`
 
 ## 组件与数据所有者
@@ -12,7 +12,7 @@
 | macOS 应用 | `Sources/Shaodai` | 已有 | `VERSION`；构建号是 Git 提交数加 9 | `scripts/check.sh` | 设置写 UserDefaults；动作写 `library.json`，布局写 `layout.json`（换模板前的一份在 `layout.previous.json`），快捷键写 `shortcuts.json`，免打扰名单在 UserDefaults 的 `popupRules`，扩展放 `Extensions/`。旧的 `actions.json` 只读不改 |
 | 访达扩展 | `Sources/ShaodaiFinder` | 0.7.0 新增 | 同上 | `--check-finder` | 不写任何数据，只向应用传话 |
 | 本地领域层 | `Sources/ShaodaiCore` | 已有 | 同上 | 同上 | `ClipStore` 是 `clips.sqlite` 的唯一写入方 |
-| 下载页 | `site/` | 改名前的已上线 `shunshou.waytoagi.si`；`shaodai.waytoagi.si` 还没部署 | Git 提交 | `scripts/check_site.py` | 不收集、不写任何数据 |
+| 下载页 | `site/` | 已上线 `shaodai.waytoagi.si`；`shunshou.waytoagi.si` 转到它 | Git 提交 | `scripts/check_site.py` | 不收集、不写任何数据 |
 | 服务端 | 无 | 无 | — | — | — |
 
 外部服务只有用户自己填的 AI 接口，密钥在钥匙串里。扩展是 JSON 声明，格式见 [../extensions.md](../extensions.md)。
