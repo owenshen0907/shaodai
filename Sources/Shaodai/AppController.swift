@@ -31,6 +31,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var warnedAboutClipboard = false
     private var storeError: String?
     private var lastRetention: RetentionPolicy?
+    /// 工具条的次序是哪天排的。
+    private var usedAsOf: Date?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if CommandLine.arguments.contains("--render-previews") { return PreviewRenderer.run() }
@@ -39,6 +41,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if CommandLine.arguments.contains("--check-shortcuts") { return ShortcutCheck.run() }
         if CommandLine.arguments.contains("--check-capture") { return CaptureCheck.run() }
         if CommandLine.arguments.contains("--check-finder") { return FinderCheck.run() }
+        if CommandLine.arguments.contains("--check-translation") { return TranslationCheck.run() }
         if CommandLine.arguments.contains("--occupy-shortcut") { return ShortcutCheck.occupy() }
         if CommandLine.arguments.contains("--update-drill") { return UpdateDrill.run() }
         if CommandLine.arguments.contains("--update-drill-done") { return UpdateDrill.finish() }
@@ -47,6 +50,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
            NSRunningApplication.runningApplications(withBundleIdentifier: id).contains(where: { $0 != .current }) { return NSApp.terminate(nil) }
 
         setUpHistory()
+        refreshUse()
         setUpStatusItem()
         NSApp.mainMenu = Self.editMenu()
         runner.card.openSettings = { [weak self] in self?.showSettings(.ai) }
@@ -68,9 +72,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
             applyShortcuts()
             gestures.record(body)
         }
-        popup.groupItems = { [weak self] in self?.items(in: $0) ?? [] }
         setUpGestures()
         selection.onSelection = { [weak self] in self?.present($0) }
+        selection.onMissed = { [settings] in settings.habits.missed(in: $0) }
         selection.isHidden = { [settings] app, host in settings.popupRules.rule(app: app, host: host)?.style == .hidden }
         selection.onInterrupt = { [weak self] reason in
             self?.popup.hide()
@@ -327,7 +331,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /// 停在分组上松手，或屏幕角对应的是分组：把里面的动作摆成工具条让用户点。
     private func showGroup(_ id: String, at point: CGPoint) {
         guard let group = settings.layout.group(id) else { return }
-        popup.show(items(in: group), at: point) { [weak self] in self?.runner.run($0, at: point) }
+        popup.show(items(in: group), at: point) { [weak self] action, _ in self?.runner.run(action, at: point) }
     }
 
     private func items(in group: ActionGroup) -> [BarItem] {
@@ -335,6 +339,16 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
             guard case .action(let id) = group.cells[slot], let action = settings.action(id), runner.isAvailable(action) else { return nil }
             return BarItem(role: .action(action), title: action.title, symbol: action.symbol, hint: hint(slot, group: group))
         }
+    }
+
+    /// 这个动作在九宫格里摆在哪，先找直接摆着的，再找分组里的。
+    private func hint(for id: String) -> String? {
+        let scope = scope(.key), layout = settings.layout
+        if let slot = Slot.allCases.first(where: { layout.cell($0, in: scope).cell == .action(id) }) { return hint(slot) }
+        for case .group(let name) in Slot.allCases.map({ layout.cell($0, in: scope).cell }) {
+            if let group = layout.group(name), let slot = Slot.allCases.first(where: { group.cells[$0] == .action(id) }) { return hint(slot, group: group) }
+        }
+        return nil
     }
 
     /// 鼠标停在按钮上时，告诉用户不用鼠标怎么按。
@@ -581,11 +595,29 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
     // MARK: 划词
 
     private func present(_ selected: Selection) {
-        switch settings.popupRules.rule(app: selected.app.bundleIdentifier ?? "", host: selected.host)?.style {
+        let app = selected.app.bundleIdentifier ?? ""
+        settings.habits.read(in: app)
+        switch settings.popupRules.rule(app: app, host: selected.host)?.style {
         case .hidden: break
-        case .icon: popup.showIcon(at: selected.point) { [weak self] in self?.presentBar(selected) }
-        case nil: presentBar(selected)
+        case .icon: showIcon(selected)
+        case nil: if settings.habits.shown(in: app, canShrink: settings.shrinksWhenIgnored) { shrink(selected, in: app) } else { presentBar(selected) }
         }
+    }
+
+    /// 点开小图标也算弹出一次，不然会显得点的比弹的还多。
+    private func showIcon(_ selected: Selection) {
+        popup.showIcon(at: selected.point) { [weak self] in
+            _ = self?.settings.habits.shown(in: selected.app.bundleIdentifier ?? "", canShrink: false)
+            self?.presentBar(selected)
+        }
+    }
+
+    /// 在这个应用里弹了很多次都没人点：只留小图标，说一声，可以反悔。
+    private func shrink(_ selected: Selection, in app: String) {
+        settings.popupRules.set(.icon, for: .app(app))
+        showIcon(selected)
+        toast.show("\(AppInfo.name(app)) 里连着 \(PopupHabits.patience) 次没点过工具条，以后先只留小图标",
+                   buttons: [.init("还是弹整条") { [settings] in settings.setPopup(nil, for: .app(app)) }], seconds: 8)
     }
 
     /// 工具条最右边的小按钮：网站自己也弹按钮时，点一下以后这里就只留小图标。
@@ -595,52 +627,43 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let undo = Toast.Button("撤销") { [settings] in settings.popupRules = before }
         if rule != nil {
             return BarItem(role: .command { [weak self] in
-                self?.settings.popupRules.set(nil, for: place)
+                self?.settings.setPopup(nil, for: place)
                 self?.presentBar(selected)
                 self?.toast.show("\(name) 里恢复弹出整条工具条", buttons: [undo], seconds: 5)
             }, title: "", symbol: "arrow.up.left.and.arrow.down.right", hint: "以后在 \(name) 照常弹出整条")
         }
         return BarItem(role: .command { [weak self] in
-            self?.settings.popupRules.set(.icon, for: place)
-            self?.popup.showIcon(at: selected.point) { self?.presentBar(selected) }
-            self?.toast.show("以后在 \(name) 只留一个小图标", buttons: [.init("完全不弹") { self?.settings.popupRules.set(.hidden, for: place); self?.popup.hide() }, undo], seconds: 6)
+            self?.settings.setPopup(.icon, for: place)
+            self?.showIcon(selected)
+            self?.toast.show("以后在 \(name) 只留一个小图标", buttons: [.init("完全不弹") { self?.settings.setPopup(.hidden, for: place); self?.popup.hide() }, undo], seconds: 6)
         }, title: "", symbol: "arrow.down.right.and.arrow.up.left", hint: "以后在 \(name) 只留一个小图标，不挡它自己的按钮")
     }
 
-    /// 工具条读的是同一张九宫格，按 Q W E A S D Z X C 的顺序排；格子里没放的收在「更多」里。
+    /// 工具条只摆常用的三四个，其余收在「更多」里。九宫格不受影响。
     private func presentBar(_ selected: Selection) {
+        refreshUse()
         let context = SelectionContext(text: selected.text, isEditable: selected.isEditable, clipboardHasContent: !(NSPasteboard.general.types ?? []).isEmpty)
         func usable(_ action: ActionItem) -> Bool { !ActionFilter.visible([action], in: context).isEmpty && runner.isAvailable(action) }
-        var placed: Set<String> = []
-        var bar: [BarItem] = []
-        for slot in Slot.allCases {
-            switch settings.layout.cell(slot, in: scope(.key)).cell {
-            case .action(let id):
-                guard let action = settings.action(id) else { continue }
-                placed.insert(id)
-                if usable(action) { bar.append(BarItem(role: .action(action), title: action.title, symbol: action.symbol, hint: hint(slot))) }
-            case .group(let id):
-                guard let group = settings.layout.group(id) else { continue }
-                for case .action(let member) in group.cells.values { placed.insert(member) }
-                bar.append(BarItem(role: .group(group), title: group.title, symbol: group.symbol, hint: hint(slot)))
-            case .empty: continue
-            }
-        }
         // 看得出是什么内容时，把多半想做的那件事提到最前面。
         let lead = if SecretDetector.name(for: selected.text) != nil { settings.action("secret") }
             else if LinkDetector.singleLink(in: selected.text) != nil { settings.allActions.first { $0.kind == .openLink } }
             else { TextTransform.suggestion(for: selected.text).flatMap { settings.action("text-\($0.rawValue)") } }
-        if let lead, usable(lead) {
-            bar.removeAll { if case .action(let action) = $0.role { action.id == lead.id } else { false } }
-            bar.insert(BarItem(role: .action(lead), title: lead.title, symbol: lead.symbol), at: 0)
-            placed.insert(lead.id)
-        }
-        let rest = settings.shelves.map { ActionShelf(title: $0.title, actions: $0.actions.filter { !placed.contains($0.id) && usable($0) }) }.filter { !$0.actions.isEmpty }
-        if !rest.isEmpty { bar.append(BarItem(role: .more(rest), title: "", symbol: "ellipsis", hint: "更多动作")) }
+        let (front, more) = settings.bar(in: scope(.key), lead: lead.flatMap { usable($0) ? $0.id : nil }, usable: usable)
+        var bar = front.map { BarItem(role: .action($0), title: $0.title, symbol: $0.symbol, hint: hint(for: $0.id)) }
+        if !more.isEmpty { bar.append(BarItem(role: .more(more), title: "", symbol: "ellipsis", hint: "更多动作")) }
         bar.append(quietButton(selected))
-        popup.show(bar, at: selected.point) { [weak self] in
-            self?.runner.run($0, on: .init(text: selected.text, point: selected.point, selection: selected))
+        popup.show(bar, at: selected.point) { [weak self] action, fromMore in
+            self?.settings.habits.used(in: selected.app.bundleIdentifier ?? "", fromMore: fromMore)
+            self?.runner.run(action, on: .init(text: selected.text, point: selected.point, selection: selected))
         }
+    }
+
+    /// 一天只重排一次，免得每次弹出来位置都不一样。
+    private func refreshUse() {
+        guard let store, usedAsOf.map(Calendar.current.isDateInToday) != true else { return }
+        let now = Date()
+        usedAsOf = now
+        Task { if let counts = try? await store.activity(from: now.addingTimeInterval(-30 * 86400), to: now) { settings.recentUse = counts } }
     }
 
     // MARK: 历史

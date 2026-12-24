@@ -72,4 +72,63 @@ import Testing
             #expect(Set(ids).count == ids.count && Set(ids) == Set(ActionItem.defaults.map(\.id)))
         }
     }
+
+    @Test func barKeepsTheUsualThreeAndPutsTheRestInMore() {
+        make { defaults, directory in
+            let settings = AppSettings(defaults: defaults, directory: directory)
+            let fresh = settings.bar { _ in true }
+            #expect(fresh.front.map(\.id) == ["copy", "translate", "search"], "刚装好就这三个")
+            let ids = (fresh.front + fresh.more.flatMap(\.actions)).map(\.id)
+            #expect(Set(ids).count == ids.count, "一个动作只出现一次")
+            #expect(Set(ids) == Set(settings.shelves.flatMap(\.actions).map(\.id)).union(ids), "没有哪个动作找不到")
+            #expect(fresh.more.filter { $0.title.isEmpty }.count <= 1 && !fresh.more.contains { $0.actions.isEmpty })
+
+            settings.recentUse = ["polish": 9, "copy": 4]
+            let used = settings.bar { _ in true }
+            #expect(used.front.first?.id == "polish" && used.front.count <= BarPlan.limit)
+            #expect(!used.more.flatMap(\.actions).contains { $0.id == "polish" })
+            #expect(!settings.bar { $0.id != "polish" }.front.contains { $0.id == "polish" }, "现在用不了的不摆")
+        }
+    }
+
+    @Test func barTriesEachActionOnlyOnce() {
+        make { defaults, directory in
+            let settings = AppSettings(defaults: defaults, directory: directory)
+            var tried: [String: Int] = [:]
+            _ = settings.bar { tried[$0.id, default: 0] += 1; return true }
+            #expect(tried.values.allSatisfy { $0 == 1 })
+        }
+    }
+
+    @Test func translationStaysOnThisMacUnlessTurnedOff() throws {
+        try make { defaults, directory in
+            let settings = AppSettings(defaults: defaults, directory: directory)
+            let translate = try #require(settings.action("translate")), polish = try #require(settings.action("polish"))
+            #expect(settings.staysLocal(translate) == SystemTranslation.isAvailable && !settings.staysLocal(polish))
+            var edited = translate
+            edited.template += "，译得口语一点"
+            #expect(!settings.staysLocal(edited), "改过提示词的要按用户写的来")
+            settings.translatesLocally = false
+            #expect(!settings.staysLocal(translate))
+            #expect(!AppSettings(defaults: defaults, directory: directory).translatesLocally)
+        }
+    }
+
+    @Test func habitsSurviveRestartAndRespectTheUsersChoice() {
+        make { defaults, directory in
+            let settings = AppSettings(defaults: defaults, directory: directory), app = "com.example.editor", start = Date()
+            @MainActor func show(_ times: Int, from first: Int) -> Bool {
+                var shrinks = false
+                for step in first..<first + times where settings.habits.shown(in: app, at: start.addingTimeInterval(Double(step) * 60)) { shrinks = true }
+                return shrinks
+            }
+            #expect(show(PopupHabits.patience, from: 0))
+            #expect(AppSettings(defaults: defaults, directory: directory).habits == settings.habits)
+            settings.setPopup(.icon, for: .app(app))
+            #expect(settings.habits.apps[app]?.isShrunk == false, "用户自己选的，不算自动缩小")
+            settings.setPopup(nil, for: .app(app))
+            #expect(settings.popupRules.rule(app: app, host: nil) == nil && !show(PopupHabits.patience * 2, from: 100), "说过照常弹出，就不再自动缩小")
+        }
+        make(["popupHabits": Data("坏的".utf8)]) { #expect(AppSettings(defaults: $0, directory: $1).habits.apps.isEmpty) }
+    }
 }

@@ -25,6 +25,8 @@ final class SelectionController {
     var isEnabled = true
     var excludedApps: Set<String> = []
     var onSelection: (Selection) -> Void = { _ in }
+    /// 像是在选字，却没取到。只说是哪个应用。
+    var onMissed: (String) -> Void = { _ in }
     /// 用户说过这里不要弹。早点知道，就不用再去试复制。
     var isHidden: (_ app: String, _ host: String?) -> Bool = { _, _ in false }
     enum Interruption { case click, key, escape, scroll, appSwitch }
@@ -117,8 +119,14 @@ final class SelectionController {
             await previous?.value
             // 双击后可能紧跟第三击，多等一会儿；拖选只需等应用更新选区。
             try? await Task.sleep(for: .milliseconds(trigger == .doubleClick ? 180 : 60))
-            guard !Task.isCancelled, let self, let selection = await self.read(app, at: point, unlessHidden: true), !Task.isCancelled else { return }
-            self.onSelection(selection)
+            guard !Task.isCancelled, let self else { return }
+            let reading = await self.read(app, at: point, unlessHidden: true)
+            guard !Task.isCancelled else { return }
+            switch reading {
+            case .text(let selection): self.onSelection(selection)
+            case .missed: self.onMissed(app.bundleIdentifier ?? "")
+            case .nothing: break
+            }
         }
     }
 
@@ -130,7 +138,8 @@ final class SelectionController {
         previous?.cancel()
         let reading = Task { [weak self] () -> Selection? in
             await previous?.value
-            return await self?.read(app, at: point)
+            guard case .text(let selection) = await self?.read(app, at: point) else { return nil }
+            return selection
         }
         task = Task { _ = await reading.value }
         return await reading.value
@@ -146,29 +155,41 @@ final class SelectionController {
         }
     }
 
-    private func read(_ app: NSRunningApplication, at point: CGPoint, unlessHidden: Bool = false) async -> Selection? {
+    private enum Reading {
+        case text(Selection)
+        /// 确实没选中文字，或者这里本来就不该取。
+        case nothing
+        /// 试过了，没取到，也说不清是不是没选中。
+        case missed
+    }
+
+    private func read(_ app: NSRunningApplication, at point: CGPoint, unlessHidden: Bool = false) async -> Reading {
         let pid = app.processIdentifier, web = isWebBased(app)
         let snapshot = await reader.snapshot(pid: pid, isWebBased: web)
-        guard !Task.isCancelled, !snapshot.isSecure, !(unlessHidden && isHidden(app.bundleIdentifier ?? "", snapshot.host)) else { return nil }
+        guard !Task.isCancelled, !snapshot.isSecure, !(unlessHidden && isHidden(app.bundleIdentifier ?? "", snapshot.host)) else { return .nothing }
 
-        var text = snapshot.text
+        var text = snapshot.text, isStuck = false
+        let before = NSPasteboard.general.changeCount
         if text == nil, !snapshot.isDefinitelyEmpty, !IsSecureEventInputEnabled(), !Self.noCopyFallback.contains(app.bundleIdentifier ?? "") {
-            text = await borrower.text(after: { await self.copy(pid: pid, allowKeystroke: web) }, timeout: .milliseconds(400))
+            text = await borrower.text(after: {
+                let answer = await self.copy(pid: pid, allowKeystroke: web)
+                // 菜单是灰的，说明应用自己认为没选中东西，不算取不到。
+                isStuck = answer != .disabled
+                return answer == .pressed
+            }, timeout: .milliseconds(400))
         }
-        guard let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-        return Selection(text: text, isEditable: snapshot.isEditable, app: app, point: point, host: snapshot.host)
+        // 对方确实复制了，只是给的不是选中的文字：在拖图形，或者没选中时复制了整行。
+        guard let text else { return isStuck && NSPasteboard.general.changeCount == before ? .missed : .nothing }
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .nothing }
+        return .text(Selection(text: text, isEditable: snapshot.isEditable, app: app, point: point, host: snapshot.host))
     }
 
     /// 先按菜单里的「拷贝」。只有确认是网页类应用、又找不到菜单时，才模拟 ⌘C。
-    private func copy(pid: pid_t, allowKeystroke: Bool) async -> Bool {
-        switch await reader.pressCopyMenu(pid: pid) {
-        case .pressed: return true
-        case .disabled: return false
-        case .missing:
-            guard allowKeystroke, !Task.isCancelled else { return false }
-            Keyboard.send(command: "c")
-            return true
-        }
+    private func copy(pid: pid_t, allowKeystroke: Bool) async -> AXReader.CopyResult {
+        let answer = await reader.pressCopyMenu(pid: pid)
+        guard answer == .missing, allowKeystroke, !Task.isCancelled else { return answer }
+        Keyboard.send(command: "c")
+        return .pressed
     }
 
     /// 用户点了「复制」：优先让应用自己复制以保留格式，不行再写纯文字。

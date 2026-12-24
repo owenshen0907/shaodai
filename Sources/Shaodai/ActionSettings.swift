@@ -60,7 +60,7 @@ struct LibraryPage: View {
 
     private func row(_ action: ActionItem) -> some View {
         Row(action.title, symbol: action.symbol) {
-            Text(isAvailable(action) ? ActionRunner.destination(action) : "没有装对应的应用").font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
+            Text(isAvailable(action) ? ActionRunner.destination(action, staysLocal: settings.staysLocal(action)) : "没有装对应的应用").font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
             if action.usesFolder, let folder = action.folder { Text((folder as NSString).lastPathComponent).font(.system(size: 12)).foregroundStyle(.secondary) }
             if action.kind.isEditable, !action.id.hasPrefix("ext:") { Button("编辑") { editing = action }.buttonStyle(PanelButton(isSmall: true)) }
         }

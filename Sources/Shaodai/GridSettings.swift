@@ -240,7 +240,7 @@ struct LayoutPage: View {
                                 choice(action.title, action.symbol, isOn: cell == .action(action.id), isAvailable: isAvailable(action)) { put(.action(action.id), at: selected) }
                                     .draggable(action.id)
                                     .id(action.id)
-                                    .help(isAvailable(action) ? ActionRunner.destination(action) : "没有装对应的应用")
+                                    .help(isAvailable(action) ? ActionRunner.destination(action, staysLocal: settings.staysLocal(action)) : "没有装对应的应用")
                             }
                         }
                     }
@@ -456,7 +456,7 @@ struct KitPicker: View {
 
     private var aiCount: Int {
         Set((Array(chosen.base.values) + chosen.groups.flatMap { Array($0.cells.values) }).compactMap { cell in
-            if case .action(let id) = cell, settings.action(id)?.kind == .ai { id } else { nil }
+            if case .action(let id) = cell, let action = settings.action(id), action.kind == .ai, !settings.staysLocal(action) { id } else { nil }
         }).count
     }
 

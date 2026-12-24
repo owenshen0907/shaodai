@@ -54,19 +54,13 @@ enum PreviewRenderer {
         settings.shortcuts = .standard
         settings.ignoresOldKeys = true
         let layout = settings.layout
-        func item(_ cell: Cell?) -> BarItem? {
-            switch cell {
-            case .action(let id): settings.action(id).map { .init(role: .action($0), title: $0.title, symbol: $0.symbol) }
-            case .group(let id): layout.group(id).map { .init(role: .group($0), title: $0.title, symbol: $0.symbol) }
-            default: nil
-            }
-        }
         func overlay(_ group: String?, _ highlight: Slot?) -> AnyView {
             let cells = group.flatMap(layout.group)?.cells ?? layout.base
-            let items = cells.compactMapValues { cell in
-                item(cell).map { bar -> GridOverlay.Content.Item in
-                    if case .group = bar.role { return .init(title: bar.title, symbol: bar.symbol, isGroup: true) }
-                    return .init(title: bar.title, symbol: bar.symbol, isAvailable: cell != .action("workbuddy"))
+            let items = cells.compactMapValues { cell -> GridOverlay.Content.Item? in
+                switch cell {
+                case .action(let id): settings.action(id).map { .init(title: $0.title, symbol: $0.symbol, isAvailable: id != "workbuddy") }
+                case .group(let id): layout.group(id).map { .init(title: $0.title, symbol: $0.symbol, isGroup: true) }
+                case .empty: nil
                 }
             }
             return AnyView(Wrapped(size: GridView.size) {
@@ -76,9 +70,15 @@ enum PreviewRenderer {
                 return view
             })
         }
-        let bar = Slot.allCases.filter { ![.s, .z, .x].contains($0) }.compactMap { item(layout.base[$0]) } + [BarItem(role: .more([]), title: "", symbol: "ellipsis"), BarItem(role: .command {}, title: "", symbol: "arrow.down.right.and.arrow.up.left")]
-        let barSize = BarView(items: bar, press: { _, _ in }).fittingSize
-        shots.append(("popup", AnyView(Wrapped(size: barSize) { BarView(items: bar, press: { _, _ in }) }), false))
+        /// 三种情形：刚装好；有了使用习惯；看得出选中的是网址。
+        for (label, use, lead) in [("popup", [:], nil), ("popup-habit", ["polish": 9, "copy": 6], nil), ("popup-link", [:], settings.allActions.first { $0.kind == .openLink }?.id)] as [(String, [String: Int], String?)] {
+            settings.recentUse = use
+            let items = settings.bar(lead: lead) { ![.paste, .cut].contains($0.kind) }.front.map { BarItem(role: .action($0), title: $0.title, symbol: $0.symbol) }
+                + [BarItem(role: .more([]), title: "", symbol: "ellipsis"), BarItem(role: .command {}, title: "", symbol: "arrow.down.right.and.arrow.up.left")]
+            let make = { BarView(items: items, press: { _, _ in }) }
+            shots.append((label, AnyView(Wrapped(size: make().fittingSize, make: make)), false))
+        }
+        settings.recentUse = [:]
         shots.append(("popup-dot", AnyView(Wrapped(size: DotView.size) { DotView() }.padding(6)), false))
         for (label, message, buttons) in [("event", "加到日历 · 12月24日 周四 15:00 · 首页评审", ["改一下", "撤销"]), ("quiet", "以后在 docs.example.com 只留一个小图标", ["完全不弹", "撤销"]), ("plain", "已复制", [])] {
             let make = { Toast.view(message, buttons: buttons.map { Toast.Button($0) {} }) }
@@ -153,12 +153,31 @@ enum PreviewRenderer {
             result.phase = phase
             result.canReplace = true
             result.text = phase == .done ? "選択ツールの難しさはポップアップではなく、さまざまなアプリから選択中のテキストを安定して取得することにあります。" : ""
-            shots.append(("card-\(label)", AnyView(ResultCardView(model: result)), false))
+            shots.append(("card-\(label)", AnyView(ResultCardView(model: result).frame(height: ResultCardView.size.height)), false))
+        }
+        for (label, phase, text) in [("done", ResultModel.Phase.done, "会议改到周五下午三点，地点不变。"), ("long", .done, String(repeating: "划词工具的难点不在弹窗，而在于从各种应用里稳定地拿到选中的文字。", count: 5)), ("waiting", .waiting, ""),
+                                     ("languages", .needsLanguages("第一次翻译日语，要先下载系统的语言包。\n下载一次，以后不联网也能用。"), ""), ("downloading", .downloading, ""),
+                                     ("unsupported", .cannotTranslate("系统自带的翻译还不会蒙古语"), ""), ("failed", .failed("系统翻译一直没有回应"), "")] {
+            let result = ResultModel()
+            result.title = "翻译"
+            result.phase = phase
+            result.text = text
+            result.canReplace = label == "done"
+            result.alternative = "Claude"
+            let height = phase == .done ? ResultCardView.height(for: text) : phase == .waiting ? 136 : 176
+            shots.append(("translate-\(label)", AnyView(ResultCardView(model: result).frame(height: height)), false))
         }
         settings.shortcuts.cleared = [KnownShortcut.all[0].combo]
         settings.corners = true
         settings.popupRules.set(.icon, for: .site("docs.example.com"))
         settings.popupRules.set(.hidden, for: .app("com.apple.Notes"))
+        // 自动缩小过一个应用，另一个经常取不到文字。
+        settings.habits = PopupHabits()
+        settings.popupRules.set(.icon, for: .app("com.apple.TextEdit"))
+        for step in 0..<PopupHabits.patience { _ = settings.habits.shown(in: "com.apple.TextEdit", at: now.addingTimeInterval(Double(step) * 60)) }
+        for _ in 0..<9 { settings.habits.used(in: "com.apple.Safari", fromMore: false) }
+        settings.habits.used(in: "com.apple.Safari", fromMore: true)
+        for step in 0..<24 { if step < 2 { settings.habits.read(in: "com.apple.freeform") } else { settings.habits.missed(in: "com.apple.freeform") } }
         /// 和真实遇到的一样：截图键撞上九宫格，装了几个会抢键的应用。
         let clashing = AppSettings(defaults: UserDefaults(suiteName: "shaodai-preview")!, directory: scratch.appendingPathComponent("clashing"))
         clashing.shortcuts.assign(KeyCombo(0, .option), to: "screenshot")
@@ -178,6 +197,7 @@ enum PreviewRenderer {
             return AnyView(SettingsView(settings: settings, permission: status, usage: { .init(count: 128, archived: 40, bytes: 45_000_000, saved: 312_000_000) }, clearHistory: {}, isIconHidden: partial, updater: Updater(preview: .current, version: "0.7.0"), openers: FinderOpener.known.filter { ["com.apple.Terminal", "com.microsoft.VSCode", "claude-code"].contains($0.id) }, page: page))
         }
         for page in SettingsPage.allCases { shots.append(("settings-\(page)", window(page, settings), true)) }
+        shots.append(("popup-page", AnyView(PopupPage(settings: settings).frame(width: SettingsView.size.width - 196, height: 1180).background(Look.page).tint(Look.accent)), true))
         shots.append(("settings-finder-off", window(.finder, settings, finder: false), true))
         shots.append(("settings-unauthorised", window(.general, settings, ready: false), true))
         let moving = AppSettings(defaults: UserDefaults(suiteName: "shaodai-preview")!, directory: scratch.appendingPathComponent("moving"))

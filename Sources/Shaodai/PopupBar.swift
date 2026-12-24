@@ -70,7 +70,7 @@ final class SurfaceView: NSVisualEffectView {
 /// 工具条上的一项。
 struct BarItem {
     enum Role {
-        case action(ActionItem), group(ActionGroup), back, more([ActionShelf])
+        case action(ActionItem), more([ActionShelf])
         /// 和执行动作无关的按钮，例如「以后这里只留小图标」。
         case command(() -> Void)
     }
@@ -149,21 +149,15 @@ final class PopupController {
     private var hideTask: Task<Void, Never>?
     private var menuTarget: MenuTarget?
 
-    /// 点了分组时，要在原地换成分组里的动作。
-    var groupItems: (ActionGroup) -> [BarItem] = { _ in [] }
-
     var isVisible: Bool { panel != nil }
 
-    func show(_ items: [BarItem], at point: CGPoint, perform: @escaping (ActionItem) -> Void) {
+    /// `perform` 的第二个参数：是不是在「更多」里找到的。
+    func show(_ items: [BarItem], at point: CGPoint, perform: @escaping (ActionItem, Bool) -> Void) {
         guard !items.isEmpty else { return hide() }
         let view = BarView(items: items, press: { [weak self] item, button in
             guard let self else { return }
             switch item.role {
-            case .action(let action): hide(); perform(action)
-            case .group(let group):
-                show([BarItem(role: .back, title: "", symbol: "chevron.left", hint: "返回")] + groupItems(group), at: point) { perform($0) }
-                back = { [weak self] in self?.show(items, at: point, perform: perform) }
-            case .back: back()
+            case .action(let action): hide(); perform(action, false)
             case .more(let shelves): showMenu(shelves, below: button, perform: perform)
             case .command(let run): hide(); run()
             }
@@ -195,18 +189,15 @@ final class PopupController {
         scheduleHide(after: 4)
     }
 
-    private var back: () -> Void = {}
-
     func hide() {
         hideTask?.cancel()
         panel?.orderOut(nil)
         panel?.contentView = nil
         panel = nil
-        back = {}
     }
 
-    /// 动作有几十个，按用途分成子菜单；只有几个时直接列出来。
-    private func showMenu(_ shelves: [ActionShelf], below button: NSView, perform: @escaping (ActionItem) -> Void) {
+    /// 动作有几十个，按用途分成子菜单；只有几个时直接列出来。没有名字的那一组不进子菜单，摆在最上面。
+    private func showMenu(_ shelves: [ActionShelf], below button: NSView, perform: @escaping (ActionItem, Bool) -> Void) {
         hideTask?.cancel()
         let menu = NSMenu(), target = MenuTarget(), actions = shelves.flatMap(\.actions)
         func add(_ action: ActionItem, to menu: NSMenu) {
@@ -218,6 +209,11 @@ final class PopupController {
         }
         if actions.count <= 10 { actions.forEach { add($0, to: menu) } } else {
             for shelf in shelves {
+                if shelf.title.isEmpty {
+                    shelf.actions.forEach { add($0, to: menu) }
+                    menu.addItem(.separator())
+                    continue
+                }
                 let holder = NSMenuItem(title: shelf.title, action: nil, keyEquivalent: ""), submenu = NSMenu()
                 shelf.actions.forEach { add($0, to: submenu) }
                 holder.submenu = submenu
@@ -229,7 +225,7 @@ final class PopupController {
         menuTarget = nil
         guard let picked = actions.first(where: { $0.id == target.picked }) else { return scheduleHide() }
         hide()
-        perform(picked)
+        perform(picked, true)
     }
 
     /// 弹出后没人理就自己收走，不留在屏幕上挡内容。

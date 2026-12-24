@@ -31,7 +31,7 @@
           <button type="button" aria-pressed="false" data-note="在浏览器里直接搜这段字。"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>搜索</button>
           <button type="button" aria-pressed="false" data-note="建成日程、待办或备忘录。日期和时间写清楚了就直接建好，几秒内可以撤销。"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>记下来</button>
           <button type="button" aria-pressed="false" data-note="用刚复制的内容换掉这段字。"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 14h10"/><path d="M16 4h2a2 2 0 0 1 2 2v1.344"/><path d="m17 18 4-4-4-4"/><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 1.793-1.113"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>粘贴</button>
-          <button type="button" aria-pressed="false" data-note="译文显示在旁边。要先填自己的 AI 密钥，或者用你的 Claude、ChatGPT 账号。"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>翻译</button>
+          <button type="button" aria-pressed="false" data-note="译文显示在旁边，用 macOS 自带的翻译，免费、不联网。要 macOS 15 或更新。"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>翻译</button>
           <button type="button" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>复制</button>
         </div>
         <h1><mark>选中文字</mark>，下一步就在手边</h1>
@@ -110,7 +110,7 @@
           <dl>
             <div><dt>剪贴板历史只在你的 Mac 上</dt><dd>不上传，也没有账号。但它目前没有加密，靠系统账户的权限保护；能登录你这个账户的人，就能看到。</dd></div>
             <div><dt>保密的内容不记</dt><dd>密码管理器标为保密的不会进历史，1Password、Bitwarden 和钥匙串默认排除。你也可以自己加要排除的应用。</dd></div>
-            <div><dt>点了才会发出去</dt><dd>点翻译、总结这类 AI 动作，选中的文字才会发给你自己填的服务；点搜索或交给助手，会交给对应的网站或应用。密钥存在系统钥匙串里。</dd></div>
+            <div><dt>点了才会发出去</dt><dd>翻译用 macOS 自带的，在本机完成。点润色、总结这类 AI 动作，选中的文字才会发给你自己填的服务；点搜索或交给助手，会交给对应的网站或应用。密钥存在系统钥匙串里。</dd></div>
             <div><dt>平时不看你的屏幕</dt><dd>只有按下截图才会取一次画面，放在内存里，点了复制或保存才留下来。</dd></div>
             <div><dt>检查更新会联网</dt><dd>每天看一次有没有新版，不带任何内容；更新服务器看得到你的网络地址。可以在设置里关掉。</dd></div>
           </dl>
@@ -119,7 +119,7 @@
           <summary>常见问题</summary>
           <dl>
             <div><dt>为什么要允许它控制电脑？</dt><dd>读取别的应用里选中的文字、替你按下粘贴，都要用到这项系统权限。不允许也能用剪贴板历史，只是要自己按 ⌘V。</dd></div>
-            <div><dt>翻译要另外花钱吗？</dt><dd>「捎带」自己不提供模型。可以填自己的 Claude 或 OpenAI 兼容密钥，费用由那家服务收；也可以不填，点翻译时打开 Claude 或 ChatGPT，用你自己的账号发送。</dd></div>
+            <div><dt>翻译要另外花钱吗？</dt><dd>不用。macOS 15 及以上用系统自带的翻译，第一次遇到一种语言时要下载语言包。macOS 14 没有这个功能，和润色、解释一样，要填自己的 AI 密钥，或者打开 Claude、ChatGPT 用你自己的账号发送。</dd></div>
             <div><dt>网页自己也有划词按钮，会不会打架？</dt><dd>点工具条最右边的按钮，以后在那个网站就只留一个小图标，要用时再点开。</dd></div>
             <div><dt>和别的截图、剪贴板工具的快捷键撞了怎么办？</dt><dd>「设置 → 快捷键」会列出哪些键撞了，每条给一个建议，可以一键处理，也能撤销。</dd></div>
             <div><dt>右键菜单没有出现？</dt><dd>先到「设置 → 右键菜单」点「去打开」，在系统列表里打开「捎带」。还没有的话，按住 ⌥ 右键点程序坞里的访达，选「重新开启」。</dd></div>

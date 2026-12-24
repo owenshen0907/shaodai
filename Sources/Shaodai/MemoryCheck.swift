@@ -38,7 +38,7 @@ enum MemoryCheck {
         let popup = PopupController(), overlay = GridOverlay(), toast = Toast()
         let items = ActionItem.defaults.prefix(8).map { BarItem(role: .action($0), title: $0.title, symbol: $0.symbol) }
         for _ in 0..<50 {
-            popup.show(items, at: CGPoint(x: 400, y: 400)) { _ in }
+            popup.show(items, at: CGPoint(x: 400, y: 400)) { _, _ in }
             overlay.show(.init(origin: CGPoint(x: 500, y: 500), trigger: .key, group: nil, highlight: .q), content: .init())
             try await Task.sleep(for: .milliseconds(20))
             overlay.hide()

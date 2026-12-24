@@ -5,7 +5,6 @@ import SwiftUI
 /// 划词工具条：开不开，哪些地方收敛一点。
 struct PopupPage: View {
     @Bindable var settings: AppSettings
-    let editGrid: () -> Void
 
     /// 在某个地方收敛到什么程度。
     enum Quiet: String, CaseIterable, Identifiable {
@@ -19,34 +18,53 @@ struct PopupPage: View {
         } content: {
             VStack(alignment: .leading, spacing: 10) {
                 PopupDemo(items: items).opacity(settings.popupEnabled ? 1 : 0.45)
-                HStack {
-                    Text("工具条上摆的就是九宫格里的动作。").font(.system(size: 12)).foregroundStyle(.secondary)
-                    Spacer()
-                    Button("换动作", action: editGrid).buttonStyle(PanelButton(isSmall: true))
-                }
+                Text("摆的是你最近最常用的，一天重排一次。其余的在「更多」里，用过 \(BarPlan.habit) 次就会自己排上来。").font(.system(size: 12)).foregroundStyle(.secondary)
             }
             let places = places
             Block(title: "在这些地方安静一点", note: "网站在工具条最右边的按钮里加。") {
                 Button("添加应用…") { if let id = AppPicker.choose(), !places.contains(.app(id)) { set(.icon, for: .app(id)) } }.buttonStyle(PanelButton(isSmall: true))
             } content: {
-                if places.isEmpty { Row("还没有", detail: "哪个应用或网站里不想看到工具条，就加进来。") {} }
-                ForEach(Array(places.enumerated()), id: \.element) { index, place in
-                    if index > 0 { Line(inset: 48) }
+                SwitchRow("一直没点，就自动缩成小图标", detail: "在一个应用里连着 \(PopupHabits.patience) 次弹出来都没点，就先只留小图标。", isOn: $settings.shrinksWhenIgnored)
+                ForEach(places, id: \.self) { place in
+                    Line()
                     row(place)
+                }
+            }
+            let unreadable = settings.habits.unreadable.filter { !places.contains(.app($0)) }
+            if !unreadable.isEmpty {
+                Block("经常取不到文字的应用", note: "调滑块、拖动别的东西有时也会算进去，只供参考。") {
+                    ForEach(Array(unreadable.enumerated()), id: \.element) { index, id in
+                        if index > 0 { Line(inset: 48) }
+                        unreadableRow(id)
+                    }
+                }
+            }
+            let total = settings.habits.total
+            if total.shown > 0 {
+                Block("最近用得怎么样", note: "只记每个应用里的次数，不记选了什么、是哪个网站；只存在这台 Mac 上。") {
+                    Row("弹出 \(total.shown) 次，点了 \(total.used) 次", detail: total.fromMore > 0 ? "其中 \(total.fromMore) 次是在「更多」里找的。" : nil) {
+                        Button("清零") { settings.habits.reset() }.buttonStyle(PanelButton(isSmall: true))
+                    }
                 }
             }
         }
     }
 
-    /// 和真正的工具条一样，从九宫格左上角往后排。
+    /// 和真正的工具条用同一套排法，假设选中的是一段普通文字。
     private var items: [(title: String, symbol: String)] {
-        Slot.allCases.compactMap { slot in
-            switch settings.layout.cell(slot, in: LayoutScope()).cell {
-            case .action(let id) where id != "history": settings.action(id).map { ($0.title, $0.symbol) }
-            case .group(let id): settings.layout.group(id).map { ($0.title, $0.symbol) }
-            default: nil
-            }
-        }
+        let context = SelectionContext(text: "这一段文字", isEditable: false, clipboardHasContent: false)
+        return settings.bar { !ActionFilter.visible([$0], in: context).isEmpty }.front.map { ($0.title, $0.symbol) }
+    }
+
+    private func unreadableRow(_ id: String) -> some View {
+        let tally = settings.habits.apps[id] ?? .init()
+        return HStack(spacing: 12) {
+            if let icon = AppInfo.icon(id) { Image(nsImage: icon).resizable().frame(width: 22, height: 22) } else { Image(systemName: "app.dashed").font(.system(size: 15)).frame(width: 22).foregroundStyle(.secondary) }
+            Text(AppInfo.name(id)).font(.system(size: 13)).lineLimit(1)
+            Text("试了 \(tally.read + tally.missed) 次，取到 \(tally.read) 次").font(.system(size: 12)).foregroundStyle(.secondary).monospacedDigit()
+            Spacer()
+            Button("不再尝试") { set(.hidden, for: .app(id)) }.buttonStyle(PanelButton(isSmall: true)).help("以后在这里选中文字，不去取，也不弹")
+        }.padding(.horizontal, 14).frame(height: 42)
     }
 
     /// 网站排前面。名单里预置了密码管理器和远程桌面，没装的不摆出来。
@@ -62,6 +80,7 @@ struct PopupPage: View {
         return HStack(spacing: 12) {
             if case .app(let id) = place, let icon = AppInfo.icon(id) { Image(nsImage: icon).resizable().frame(width: 22, height: 22) } else { Image(systemName: "globe").font(.system(size: 15)).frame(width: 22).foregroundStyle(.secondary) }
             Text(AppInfo.name(place)).font(.system(size: 13)).lineLimit(1)
+            if isShrunk(place) { Text("一直没点，自动缩小的").font(.system(size: 12)).foregroundStyle(.secondary) }
             Spacer()
             Picker("范围", selection: Binding(get: { quiet(place) }, set: { set($0, for: place) })) {
                 ForEach(isSite ? [.icon, .hidden] : Quiet.allCases) { Text($0.rawValue).tag($0) }
@@ -70,6 +89,8 @@ struct PopupPage: View {
         }.padding(.horizontal, 14).frame(height: 42)
             .help(quiet(place) == .everything ? "不弹工具条、不用手势，复制的内容也不进历史" : quiet(place) == .gestures ? "按键和右键原样交给它，适合三维软件、游戏和远程桌面" : "")
     }
+
+    private func isShrunk(_ place: PopupRules.Place) -> Bool { if case .app(let id) = place { settings.habits.apps[id]?.isShrunk == true && quiet(place) == .icon } else { false } }
 
     private func quiet(_ place: PopupRules.Place) -> Quiet {
         if case .app(let id) = place {
@@ -86,7 +107,7 @@ struct PopupPage: View {
             if quiet == .everything { settings.excludedApps.append(id) }
             if quiet == .gestures { settings.gestureExcludedApps.append(id) }
         }
-        settings.popupRules.set(quiet == .icon ? .icon : quiet == .hidden ? .hidden : nil, for: place)
+        settings.setPopup(quiet == .icon ? .icon : quiet == .hidden ? .hidden : nil, for: place)
     }
 }
 
@@ -278,8 +299,13 @@ struct AIPage: View {
     @State private var testing = false
 
     var body: some View {
-        Page(title: "AI", detail: "翻译、润色、解释这些动作交给谁做") {
-            Block("结果在哪里看", note: "只有点了 AI 动作，对应的内容才会发出去。「处理文字」一类的动作都在本机完成，不联网。") {
+        Page(title: "AI", detail: "翻译、润色、解释这些动作由谁来做") {
+            if SystemTranslation.isAvailable {
+                Block("翻译", note: "第一次遇到一种语言时，要点一下下载语言包。改过提示词的翻译动作仍然交给 AI。") {
+                    SwitchRow("用 macOS 自带的翻译", detail: "译文就在选中的文字旁边，免费，不联网。外文译成中文，中文译成日语。", isOn: $settings.translatesLocally)
+                }
+            }
+            Block(settings.translatesLocally && SystemTranslation.isAvailable ? "其他 AI 动作在哪里看结果" : "结果在哪里看", note: "只有点了 AI 动作，对应的内容才会发出去。「处理文字」一类的动作都在本机完成，不联网。") {
                 ForEach(AIRoute.allCases) { route in
                     if route != .card { Line(inset: 48) }
                     ChoiceRow(title: route.label, detail: route == .card ? "在选中的文字旁边直接出结果，原文在输入框里时还能一键替换。" : "提示词和内容会填好，由你自己按发送。不需要密钥。", isOn: settings.aiRoute == route) { settings.aiRoute = route }

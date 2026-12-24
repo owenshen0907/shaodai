@@ -32,6 +32,14 @@ enum AIRoute: String, CaseIterable, Identifiable {
         case .chatgpt: "打开 ChatGPT，用你自己的账号"
         }
     }
+    /// 按钮上叫什么。
+    var name: String {
+        switch self {
+        case .card: "AI"
+        case .claude: "Claude"
+        case .chatgpt: "ChatGPT"
+        }
+    }
     /// 只预填，由用户自己发送。
     var template: String? {
         switch self {
@@ -79,6 +87,14 @@ final class AppSettings {
     var excludedApps: [String] { didSet { defaults.set(excludedApps, forKey: "excludedApps") } }
     /// 哪些网站、应用里只留小图标，或者干脆不弹。
     var popupRules: PopupRules { didSet { defaults.set(try? JSONEncoder().encode(popupRules), forKey: "popupRules") } }
+    /// 工具条在各个应用里弹了几次、点了几次。
+    var habits: PopupHabits { didSet { defaults.set(try? JSONEncoder().encode(habits), forKey: "popupHabits") } }
+    /// 弹了很多次都没人点，就自动缩成小图标。
+    var shrinksWhenIgnored: Bool { didSet { defaults.set(shrinksWhenIgnored, forKey: "shrinksWhenIgnored") } }
+    /// 最近 30 天每个动作用了几次。从历史库里读来的，不另存。
+    var recentUse: [String: Int] = [:]
+    /// 「翻译」用系统自带的，不发给 AI。
+    var translatesLocally: Bool { didSet { defaults.set(translatesLocally, forKey: "translatesLocally") } }
     /// 图片原图留几天，之后只剩缩影。0 是一进来就缩，-1 是一直留原图。
     var originalImageDays: Int { didSet { defaults.set(originalImageDays, forKey: "originalImageDays") } }
     /// 上次标注用的颜色和粗细。
@@ -155,6 +171,9 @@ final class AppSettings {
         maxAgeDays = defaults.object(forKey: "maxAgeDays") as? Int ?? 365
         excludedApps = defaults.stringArray(forKey: "excludedApps") ?? Self.defaultExcluded
         popupRules = defaults.data(forKey: "popupRules").flatMap { try? JSONDecoder().decode(PopupRules.self, from: $0) } ?? PopupRules()
+        habits = defaults.data(forKey: "popupHabits").flatMap { try? JSONDecoder().decode(PopupHabits.self, from: $0) } ?? PopupHabits()
+        shrinksWhenIgnored = defaults.object(forKey: "shrinksWhenIgnored") as? Bool ?? true
+        translatesLocally = defaults.object(forKey: "translatesLocally") as? Bool ?? true
         originalImageDays = defaults.object(forKey: "originalImageDays") as? Int ?? 1
         captureInk = defaults.string(forKey: "captureInk").flatMap(CaptureMark.Ink.init) ?? .red
         captureWeight = (defaults.object(forKey: "captureWeight") as? Int).flatMap(CaptureMark.Weight.init) ?? .medium
@@ -220,6 +239,40 @@ final class AppSettings {
     }
 
     func action(_ id: String) -> ActionItem? { actions.first { $0.id == id } ?? extensions.lazy.flatMap(\.items).first { $0.id == id } }
+
+    /// 这个动作在本机就能翻译，不用发给 AI。
+    func staysLocal(_ action: ActionItem) -> Bool { translatesLocally && SystemTranslation.isAvailable && TranslationPlan.covers(action) }
+
+    /// 工具条上摆的，和收进「更多」里的。每个动作只出现一次：先按用户自己在九宫格里摆的，剩下的按用途。
+    func bar(in scope: LayoutScope = LayoutScope(), lead: String? = nil, usable: (ActionItem) -> Bool) -> (front: [ActionItem], more: [ActionShelf]) {
+        // 有的动作要先试着处理一遍文字才知道能不能用，一次弹出只试一次。
+        var known: [String: Bool] = [:]
+        func use(_ item: ActionItem) -> Bool {
+            if let answer = known[item.id] { return answer }
+            let answer = usable(item)
+            known[item.id] = answer
+            return answer
+        }
+        func item(_ cell: Cell?) -> ActionItem? { if case .action(let id) = cell, let item = action(id), use(item) { item } else { nil } }
+        let cells = Slot.allCases.map { layout.cell($0, in: scope).cell }
+        let placed = [ActionShelf(title: "", actions: cells.compactMap { item($0) })] + cells.compactMap { cell in
+            guard case .group(let id) = cell, let group = layout.group(id) else { return nil }
+            return ActionShelf(title: group.title, actions: Slot.allCases.compactMap { item(group.cells[$0]) })
+        }
+        let all = placed + shelves.map { ActionShelf(title: $0.title, actions: $0.actions.filter(use)) }
+        var listed: Set<String> = []
+        let front = BarPlan.pick(from: all.flatMap(\.actions).map(\.id).filter { listed.insert($0).inserted }, counts: recentUse, lead: lead).compactMap(action)
+        var seen = Set(front.map(\.id))
+        let more = all.map { shelf in ActionShelf(title: shelf.title, actions: shelf.actions.filter { seen.insert($0.id).inserted }) }
+        return (front, more.filter { !$0.actions.isEmpty })
+    }
+
+    /// 用户自己决定某个地方怎么弹。选了照常弹出，以后就不再自动缩小。
+    func setPopup(_ style: PopupRules.Style?, for place: PopupRules.Place) {
+        popupRules.set(style, for: place)
+        guard case .app(let id) = place else { return }
+        if style == nil { habits.stay(in: id) } else { habits.settled(in: id) }
+    }
 
     func install(_ item: ActionExtension) { save { try extensionStore.install(item) }; extensions = extensionStore.load() }
 

@@ -60,7 +60,7 @@ final class ActionRunner {
                 } else if let text = Self.clipboardText() {
                     let subject = Subject(text: text, point: point)
                     // 本来就有一张卡片可以看、可以改的，不用问两遍；只在本机处理的也不用问。
-                    if [.calendar, .reminder, .document, .sticky, .secret, .transform].contains(action.kind) { run(action, on: subject) }
+                    if [.calendar, .reminder, .document, .sticky, .secret, .transform].contains(action.kind) || settings.staysLocal(action) { run(action, on: subject) }
                     else { prompt.confirm(action, text: text, at: point) { self.run(action, on: subject) } }
                 } else { toast.show("没有选中文字，剪贴板里也没有文字") }
             }
@@ -78,9 +78,7 @@ final class ActionRunner {
         case .url:
             guard isAvailable(action) else { return toast.show("「\(action.title)」打不开：没有装对应的应用，或网址不对") }
             open(action.title, template: action.template, text: subject.text, folder: action.folder)
-        case .ai:
-            if let route = settings.aiRoute.template { return open(action.title, template: route, text: action.template + "\n\n" + subject.text) }
-            card.start(title: action.title, request: AIRequest(instruction: action.template, text: subject.text), config: settings.ai, at: subject.point, replace: replacement(subject))
+        case .ai: if settings.staysLocal(action) { translate(action, on: subject) } else { askAI(action, on: subject) }
         case .transform:
             guard let transform = TextTransform(rawValue: action.template), let result = transform.apply(to: subject.text) else { return toast.show("这段内容不能「\(action.title)」") }
             if !transform.isReadOnly, let replace = replacement(subject) {
@@ -97,6 +95,21 @@ final class ActionRunner {
             if AppleApps.newSticky(subject.text) { handled(subject.text) } else { pasteYourself(subject.text, into: "com.apple.Stickies") }
         case .shortcut: attempt("已交给「\(action.template)」") { try await AppleApps.runShortcut(action.template, input: subject.text) }
         case .app: openApp(action, text: subject.text)
+        }
+    }
+
+    private func askAI(_ action: ActionItem, on subject: Subject) {
+        if let route = settings.aiRoute.template { return open(action.title, template: route, text: action.template + "\n\n" + subject.text) }
+        card.start(title: action.title, request: AIRequest(instruction: action.template, text: subject.text), config: settings.ai, at: subject.point, replace: replacement(subject))
+    }
+
+    /// 系统翻译不了时不自动改发给 AI：用户以为没出这台电脑，得由他点一下。
+    private func translate(_ action: ActionItem, on subject: Subject) {
+        let name = settings.aiRoute.name, useAI = { [weak self] in self?.askAI(action, on: subject) ?? () }
+        switch TranslationPlan.answer(for: action, text: subject.text) {
+        case .alreadyThere: toast.show("这段本来就是英文")
+        case .unknown: toast.show("没认出这是什么语言", buttons: [.init("用 \(name) 翻译", useAI)], seconds: 5)
+        case .translate(let plan): card.translate(title: action.title, text: subject.text, plan: plan, alternative: name, at: subject.point, replace: replacement(subject), useAI: useAI)
         }
     }
 
@@ -162,7 +175,8 @@ final class ActionRunner {
     }
 
     /// 给人看的去向：能查到是哪个应用，就写应用名。
-    static func destination(_ action: ActionItem) -> String {
+    static func destination(_ action: ActionItem, staysLocal: Bool = false) -> String {
+        if staysLocal { return "用系统自带的翻译，不联网" }
         switch action.kind {
         case .app:
             let installed = NSWorkspace.shared.urlForApplication(withBundleIdentifier: action.template) != nil

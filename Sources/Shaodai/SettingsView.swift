@@ -148,7 +148,7 @@ struct SettingsView: View {
     @ViewBuilder private var content: some View {
         switch page {
         case .general: GeneralPage(settings: settings, permission: permission, updater: updater, isIconHidden: isIconHidden)
-        case .popup: PopupPage(settings: settings) { page = .grid }
+        case .popup: PopupPage(settings: settings)
         case .clipboard: ClipboardPage(settings: settings, permission: permission, usage: usage, clear: clearHistory, expiredCount: expiredCount) { page = .shortcuts }
         case .capture: CapturePage(settings: settings, permission: permission) { page = .shortcuts }
         case .finder: FinderPage(settings: settings, isEnabled: permission.finderExtension, openers: openers)

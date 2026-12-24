@@ -44,6 +44,9 @@
 - `InputTap` 的回调跑在独立线程，会拖慢整个系统的输入，里面不能做耗时的事。
 - 缩小图片用 `ImageCodec.downscaled`。系统的缩略图接口和画布缩放都会在进程里缓存最近 32 张，不会释放。
 - 截图遮罩的视图拿着整屏的大图，闭包里不要直接抓它，否则放不掉。
+- 系统翻译的会话不能跨线程传，只能在 `translationTask` 给的那段里用完（`SystemTranslation.swift`）。Translation 框架要 macOS 15，必须保持弱链接，否则 macOS 14 打不开。
+- 本机翻译不了时不能自动改发给 AI，要用户点一下。
+- 工具条摆什么由 `AppSettings.bar` 和 `BarPlan` 决定，不看九宫格的次序；`PopupHabits` 只能记应用和次数，不能记内容和网址。
 - 遮罩盖着时手势和自己的快捷键都停用（`CaptureController.isActive`）；退出的路要一直留着：Esc、右键、换屏幕都能收起。
 - 界面收起要把 `contentView` 放掉，不能只隐藏，否则几十兆内存一直占着。
 - 必须用固定身份签名。临时签名每次重编都会丢掉系统授权。
@@ -62,5 +65,6 @@
 - 验快捷键：同一个程序加 `--check-shortcuts`，真的发按键，要有授权。改 `HotKeyCenter`、`InputTap`、`ShortcutProbe` 后必跑。
 - 验截图：同一个程序加 `--check-capture`，真的取一次屏幕、盖一次遮罩，两秒内收起，画面不留。要有录屏授权，从终端运行借的是终端的。改 `Capture*.swift` 后必跑。
 - 验右键菜单：`dist/捎带.app/Contents/MacOS/Shaodai --check-finder`，在扩展自己的沙盒里问一次菜单。改 `FinderMenu*.swift`、`Sources/ShaodaiFinder/` 或两份 `App/Finder*` 后必跑。
+- 验翻译：同一个程序加 `--check-translation`，列出语言包装了没有，装了的真的弹卡片翻一句自带的例句。改 `SystemTranslation.swift`、`ResultCard.swift` 后必跑；不替用户下载语言包。
 - 看授权：`open -n -W dist/捎带.app --stdout <文件> --args --diagnose`。
 - 取词、粘贴、悬停效果只能在授权后的真机上验，单元测试覆盖不到。
