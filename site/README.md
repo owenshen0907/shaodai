@@ -8,12 +8,12 @@
 
 ## 放在哪
 
-`https://shaodai.waytoagi.si/`，**还没部署**；2026-12-23 上线的是改名前的 `https://shunshou.waytoagi.si/`，两个域名用同一个 Worker。域名在 Cloudflare，页面是独立的 Worker `shunshou-site`，配置在 `wrangler.jsonc`。安装包仍放阿里云 OSS，应用内升级也读那里，不受这个域名影响。
+`https://shaodai.waytoagi.si/`，2026-12-25 上线；改名前的 `https://shunshou.waytoagi.si/` 会转过来，两个域名用同一个 Worker。现在的版本是 `ab585795`（提交 0a732b7），上一版 `c420208d` 是改名前的 0.7.0 页面。域名在 Cloudflare，页面是独立的 Worker `shunshou-site`，配置在 `wrangler.jsonc`。安装包仍放阿里云 OSS，应用内升级也读那里，不受这个域名影响。
 
 只有维护者能部署。先提交，再在 `site/` 里：
 
 1. `npx wrangler deploy --dry-run` 试跑，再 `npx wrangler deploy --message "下载页 <提交>"`。
-2. 刚部署完的约一分钟里，有的请求会返回 500（首次部署时遇到过，之后连续请求正常）。等稳定了再核对。
+2. 刚部署完的约一分钟里，有的请求会返回 500（首次部署时遇到过，之后连续请求正常）。等稳定了再核对。第一次用一个新域名时，部署前不要在本机查它：查过一次“不存在”，本机会记半小时左右，看着像没部署成功。用 `dig @1.1.1.1` 看真实结果。
 3. 不带登录核对：http 和旧网址会转到新的 https 地址、线上文件和提交的一致、下载到的安装包和页面上的 SHA-256 一致。
 
 退回上一版：`npx wrangler deployments list` 找到版本，`npx wrangler rollback <版本>`；或者切到旧提交重新部署。整站下线要在 Cloudflare 后台移除这个 Worker 的域名。
