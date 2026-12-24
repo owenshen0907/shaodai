@@ -3,21 +3,21 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
-	<key>CFBundleDisplayName</key><string>顺手</string>
-	<key>CFBundleExecutable</key><string>Shunshou</string>
+	<key>CFBundleDisplayName</key><string>捎带</string>
+	<key>CFBundleExecutable</key><string>Shaodai</string>
 	<key>CFBundleIconFile</key><string>AppIcon</string>
-	<key>CFBundleIdentifier</key><string>com.owen.shunshou</string>
+	<key>CFBundleIdentifier</key><string>com.owen.shaodai</string>
 	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-	<key>CFBundleName</key><string>顺手</string>
+	<key>CFBundleName</key><string>捎带</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleShortVersionString</key><string>0.0.0</string>
 	<key>CFBundleVersion</key><string>0</string>
 	<key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
 	<key>LSMinimumSystemVersion</key><string>14.0</string>
 	<key>LSUIElement</key><true/>
-	<key>ShunshouUpdateFeed</key><string>https://owenshen-aitool-assets.oss-cn-shanghai.aliyuncs.com/releases/shunshou/latest.json</string>
+	<key>ShaodaiUpdateFeed</key><string>https://owenshen-aitool-assets.oss-cn-shanghai.aliyuncs.com/releases/shaodai/latest.json</string>
 	<key>NSAppleEventsUsageDescription</key><string>把你选中的文字新建成一条备忘录。只在你点了「记到备忘录」时使用。</string>
-	<key>NSCalendarsWriteOnlyAccessUsageDescription</key><string>把你选中的日程加到日历。顺手只能添加，看不到已有的日程。</string>
+	<key>NSCalendarsWriteOnlyAccessUsageDescription</key><string>把你选中的日程加到日历。「捎带」只能添加，看不到已有的日程。</string>
 	<key>NSDesktopFolderUsageDescription</key><string>把截图存到桌面，或在你右键桌面时新建文件、转换图片。只在你点了对应的按钮时使用。</string>
 	<key>NSDocumentsFolderUsageDescription</key><string>把截图存到你选的文件夹，或在你右键这里时新建文件、转换图片。只在你点了对应的按钮时使用。</string>
 	<key>NSDownloadsFolderUsageDescription</key><string>把截图存到你选的文件夹，或在你右键这里时新建文件、转换图片。只在你点了对应的按钮时使用。</string>

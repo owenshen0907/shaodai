@@ -4,7 +4,7 @@
   "name": "日语学习",
   "version": "1.0.0",
   "author": "Owen",
-  "summary": "选中日语就能拆解、注音、造句。用你在顺手里设置的 AI 服务。",
+  "summary": "选中日语就能拆解、注音、造句。用你在「捎带」里设置的 AI 服务。",
   "actions": [
     {
       "id": "break-down",

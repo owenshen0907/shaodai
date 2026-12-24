@@ -1,9 +1,9 @@
 // 用法：xcrun swift scripts/generate_app_icon.swift <输出.icns>
-// 图标「一拨」：一撇把球拨向右上角。菜单栏上的单色版在 Sources/Shunshou/AppIcon.swift，形状要一起改。
+// 图标「一拨」：一撇把球拨向右上角。菜单栏上的单色版在 Sources/Shaodai/AppIcon.swift，形状要一起改。
 import AppKit
 
 let output = URL(fileURLWithPath: CommandLine.arguments[1])
-let iconset = FileManager.default.temporaryDirectory.appendingPathComponent("shunshou-\(UUID().uuidString).iconset")
+let iconset = FileManager.default.temporaryDirectory.appendingPathComponent("shaodai-\(UUID().uuidString).iconset")
 try FileManager.default.createDirectory(at: iconset, withIntermediateDirectories: true)
 defer { try? FileManager.default.removeItem(at: iconset) }
 

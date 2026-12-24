@@ -31,7 +31,7 @@ links = re.findall(r'<a class="download" href="([^"]+)"', html)
 if pending and links or pending + len(links) != 2:
     problems.append("首屏和安装两处下载按钮状态不一致")
 for link in links:
-    if not re.fullmatch(r"https://[^\"]+/Shunshou-(\d+\.\d+\.\d+)-\d+\.dmg", link) or not versions & set(re.findall(r"\d+\.\d+\.\d+", link)):
+    if not re.fullmatch(r"https://[^\"]+/Shaodai-(\d+\.\d+\.\d+)-\d+\.dmg", link) or not versions & set(re.findall(r"\d+\.\d+\.\d+", link)):
         problems.append(f"下载链接要指向这个版本固定的安装包：{link}")
 if links and (len(set(links)) != 1 or not re.search(r"\b[0-9a-f]{64}\b", html)):
     problems.append("开放下载时，两处链接要相同，并写出安装包的 SHA-256")

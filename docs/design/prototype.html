@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>顺手交互原型</title>
+<title>捎带交互原型</title>
 <style>
 :root{color-scheme:light dark;
 --green:#1a3f38;--green2:#245249;--green3:#122c27;--hl:#f7c948;--hlink:#1b2b10;
@@ -181,14 +181,14 @@ h3{font-size:14px;margin:0 0 8px}
 </head>
 <body>
 <header>
-<svg class="mark" id="mark" aria-hidden="true"></svg><b>顺手 · 交互原型</b>
+<svg class="mark" id="mark" aria-hidden="true"></svg><b>捎带 · 交互原型</b>
 <nav role="tablist"><button role="tab" data-v="desk">试用</button><button role="tab" data-v="set">设置</button><button role="tab" data-v="ico">图标</button></nav>
 <button class="reset" id="reset">恢复默认</button>
 </header>
 <main>
 <section class="view" id="desk" aria-label="试用桌面">
 <svg class="paper" viewBox="0 0 1200 760" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="1200" height="760" fill="#1a3f38"/><path d="M-80 690H820a300 300 0 0 0 300-300V170" fill="none" stroke="#23514a" stroke-width="150" stroke-linecap="round"/><circle cx="1120" cy="170" r="30" fill="#1a3f38"/></svg>
-<div class="bar"><b id="barApp">备忘录</b><span>文件</span><span>编辑</span><span>显示</span><span class="r"><svg id="barMark" aria-label="顺手"></svg><span id="clock"></span></span></div>
+<div class="bar"><b id="barApp">备忘录</b><span>文件</span><span>编辑</span><span>显示</span><span class="r"><svg id="barMark" aria-label="捎带"></svg><span id="clock"></span></span></div>
 <div class="wins">
 <div class="w" data-app="notes"><div class="t"><i></i><i></i><i></i><span>备忘录</span></div><div id="note" class="txt" contenteditable="true" spellcheck="false" aria-label="备忘录正文"></div></div>
 <div class="w" data-app="chat"><div class="t"><i></i><i></i><i></i><span>聊天</span></div><div id="chat" class="txt"></div><div id="say" class="txt" contenteditable="true" spellcheck="false" aria-label="回复"></div></div>
@@ -259,7 +259,7 @@ const DEF=()=>({
  on:{strip:1,slide:1,optslide:1,key:1,corner:1,edge:0,names:0},hold:'左 ⌥',dwell:250,logo:'a',
  clip:{rec:1,max:500,days:30},login:0,ex:['密码','钥匙串访问','1Password','Bitwarden','KeePassXC'],done:{},
  hist:[{k:'text',t:'报价单 v3：基础版 12,800，含一年维护；分两期付，首期 50%。',a:'备忘录',w:'2 分钟前'},{k:'link',t:'https://example.com/warehouse/schedule',a:'浏览器',w:'10 分钟前'},{k:'img',t:'图片 1280×800',a:'截图',w:'26 分钟前'},{k:'text',t:'您好，第二批最早下周四可以发，我确认后再回复您具体时间。',a:'聊天',w:'1 小时前'},{k:'file',t:'会议纪要-12月.pdf',a:'访达',w:'昨天'},{k:'text',t:'上海市徐汇区示例路 100 号 3 楼',a:'备忘录',w:'昨天',pin:1}]});
-const KEY='shunshou-proto-2';let D=DEF();
+const KEY='shaodai-proto-2';let D=DEF();
 try{const v=JSON.parse(localStorage.getItem(KEY));if(v)D={...D,...v}}catch{}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch{}};
 

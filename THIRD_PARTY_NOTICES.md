@@ -1,11 +1,11 @@
 # 第三方代码声明
 
-「顺手」没有打包任何第三方库。SelectedTextKit 和 Maccy 的部分做法和代码被改写进了本项目，下载页用了 Lucide 的图标，都按原许可保留声明。
+「捎带」没有打包任何第三方库。SelectedTextKit 和 Maccy 的部分做法和代码被改写进了本项目，下载页用了 Lucide 的图标，都按原许可保留声明。
 
 ## SelectedTextKit
 
 - 来源：https://github.com/tisfeng/SelectedTextKit （commit `93dc960a5ef8d52de98af41d4abd7a89576d091c`）
-- 用在：`Sources/Shunshou/AXReader.swift`（取词顺序、Text Marker 兜底、菜单「拷贝」）、`Sources/Shunshou/Pasteboard.swift`（借用剪贴板后归还）
+- 用在：`Sources/Shaodai/AXReader.swift`（取词顺序、Text Marker 兜底、菜单「拷贝」）、`Sources/Shaodai/Pasteboard.swift`（借用剪贴板后归还）
 - 改动：不记录选中内容，不调整系统音量，每次调用都有超时，归还时保留图片、文件等全部类型
 
 ```
@@ -35,7 +35,7 @@ SOFTWARE.
 ## Maccy
 
 - 来源：https://github.com/p0deje/Maccy （commit `4f63376667ef8f104f3e211d615551b1983df0ef`；其中模拟粘贴的写法源自 Clipy，同为 MIT）
-- 用在：`Sources/Shunshou/Keyboard.swift`（模拟按键的标志位和事件源设置）、`Sources/ShunshouCore/ClipModels.swift`（不记录的剪贴板类型）、`Sources/Shunshou/Pasteboard.swift`（轮询方式、多文件写回）
+- 用在：`Sources/Shaodai/Keyboard.swift`（模拟按键的标志位和事件源设置）、`Sources/ShaodaiCore/ClipModels.swift`（不记录的剪贴板类型）、`Sources/Shaodai/Pasteboard.swift`（轮询方式、多文件写回）
 
 ```
 The MIT License (MIT)
