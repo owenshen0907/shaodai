@@ -1,6 +1,6 @@
-# 顺手下载页
+# 捎带下载页
 
-静态页，三个文件：`public/index.html`、`site.css`、`site.js`。没有构建步骤。`worker.js` 只把 http 转到 https，免得下载链接在半路被改。
+静态页，三个文件：`public/index.html`、`site.css`、`site.js`。没有构建步骤。`worker.js` 只把 http 和改名前的 `shunshou.waytoagi.si` 转到现在的 https 地址。
 
 - 本地看：`python3 -m http.server 3018 --bind 127.0.0.1 --directory site/public`
 - 检查：`scripts/check_site.py`（间距刻度、引用的文件、版本和下载按钮），已接进 `scripts/check.sh`。
@@ -8,19 +8,19 @@
 
 ## 放在哪
 
-`https://shunshou.waytoagi.si/`，2026-12-23 上线。域名在 Cloudflare，页面是独立的 Worker `shunshou-site`，配置在 `wrangler.jsonc`。安装包仍放阿里云 OSS，应用内升级也读那里，不受这个域名影响。
+`https://shaodai.waytoagi.si/`，**还没部署**；2026-12-23 上线的是改名前的 `https://shunshou.waytoagi.si/`，两个域名用同一个 Worker。域名在 Cloudflare，页面是独立的 Worker `shunshou-site`，配置在 `wrangler.jsonc`。安装包仍放阿里云 OSS，应用内升级也读那里，不受这个域名影响。
 
 只有维护者能部署。先提交，再在 `site/` 里：
 
 1. `npx wrangler deploy --dry-run` 试跑，再 `npx wrangler deploy --message "下载页 <提交>"`。
 2. 刚部署完的约一分钟里，有的请求会返回 500（首次部署时遇到过，之后连续请求正常）。等稳定了再核对。
-3. 不带登录核对：http 会转到 https、线上文件和提交的一致、下载到的安装包和页面上的 SHA-256 一致。
+3. 不带登录核对：http 和旧网址会转到新的 https 地址、线上文件和提交的一致、下载到的安装包和页面上的 SHA-256 一致。
 
 退回上一版：`npx wrangler deployments list` 找到版本，`npx wrangler rollback <版本>`；或者切到旧提交重新部署。整站下线要在 Cloudflare 后台移除这个 Worker 的域名。
 
 ## 换版本
 
-现在给的是 0.7.0 构建 5。新版本公证并公开后，先匿名下载，核对签名、公证、架构和 SHA-256，再改首屏和安装两处下载链接、大小、版本号、校验值和「有什么变化」。链接指向这个版本固定的安装包，不要指向 `latest.json`。还没公开时，把两处按钮换成 `<span class="download" data-pending>`，不给链接。
+这一版写的是 0.8.0，安装包还没有，两处按钮是「安装包准备中」。新版本公证并公开后，先匿名下载，核对签名、公证、架构和 SHA-256，再改首屏和安装两处下载链接、大小、版本号、校验值和「有什么变化」。链接指向这个版本固定的安装包，不要指向 `latest.json`。还没公开时，把两处按钮换成 `<span class="download" data-pending>`，不给链接。
 
 ## 间距和布局
 

@@ -4,6 +4,6 @@
 <dict>
 	<key>com.apple.security.app-sandbox</key><true/>
 	<key>com.apple.security.temporary-exception.mach-lookup.global-name</key>
-	<array><string>com.owen.shunshou.finder.menu</string></array>
+	<array><string>com.owen.shaodai.finder.menu</string></array>
 </dict>
 </plist>

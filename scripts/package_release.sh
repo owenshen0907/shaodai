@@ -4,5 +4,5 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 scripts/package_app.sh
-rm -f dist/Shunshou-*.dmg dist/latest.json
+rm -f dist/Shaodai-*.dmg dist/latest.json
 scripts/make_release.sh

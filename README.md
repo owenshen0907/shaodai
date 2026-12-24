@@ -1,14 +1,14 @@
 <img src="site/public/images/icon-256.png" alt="" width="96" height="96">
 
-# 顺手
+# 捎带
 
 选中文字，下一步就在手边。一个 Mac 菜单栏小工具：划词、剪贴板历史、截图、锁屏和访达右键菜单，都归它管。
 
-### [到介绍页下载 →](https://shunshou.waytoagi.si/)
+### [到介绍页下载 →](https://shaodai.waytoagi.si/)
 
 免费、开源、不用注册。需要 Apple 芯片的 Mac，macOS 14 或更高。
 
-*Shunshou is a free, open-source macOS menu bar tool for acting on selected text, with clipboard history, annotated screenshots and Finder menu extras. The interface is in Chinese.*
+*Shaodai is a free, open-source macOS menu bar tool for acting on selected text, with clipboard history, annotated screenshots and Finder menu extras. The interface is in Chinese.*
 
 ![剪贴板历史：左边按时间列出复制过的文字、图片和文件，右边是选中那条的全文](site/public/images/history.webp)
 
@@ -18,16 +18,18 @@
 
 ## 安装
 
-1. 打开[介绍页](https://shunshou.waytoagi.si/)，点「下载 Mac 版」。
-2. 双击安装包，把「顺手」拖进「应用程序」，再从「应用程序」里打开。
-3. 按提示在「系统设置 → 隐私与安全性」里允许「顺手」。这一项在 macOS 26 及以前叫「辅助功能」，新系统叫「设备控制和数据访问」。不允许也能用剪贴板历史，只是要自己按 ⌘V。
+1. 打开[介绍页](https://shaodai.waytoagi.si/)，点「下载 Mac 版」。
+2. 双击安装包，把「捎带」拖进「应用程序」，再从「应用程序」里打开。
+3. 按提示在「系统设置 → 隐私与安全性」里允许「捎带」。这一项在 macOS 26 及以前叫「辅助功能」，新系统叫「设备控制和数据访问」。不允许也能用剪贴板历史，只是要自己按 ⌘V。
 
 下面几项用到时再开：
 
 - **截图**：自动选窗口和标注要允许「录屏」。不允许就用系统自带的框选，截完直接进剪贴板。
-- **右键菜单**：「设置 → 右键菜单 → 去打开」，在列表里把「顺手」打开。
+- **右键菜单**：「设置 → 右键菜单 → 去打开」，在列表里把「捎带」打开。
 - **日历、提醒事项、备忘录**：第一次用到时各问一次。日历只申请“仅添加”，看不到你已有的日程。
 - **AI 动作**：在「设置 → AI」里填自己的密钥（Claude 或 OpenAI 兼容接口，包括本机的 Ollama）；也可以不填，改为打开 Claude 或 ChatGPT，用你自己的账号发送。
+
+装过「顺手」的话，这是它的新名字，要手动装一次。第一次打开会把历史和设置搬过来，旧的数据不改也不删；系统授权要重新给，密钥在「设置 → 通用」里点「搬过来」。
 
 装好以后每天看一次有没有新版，下好后你点一下才换，设置和历史都保留。可以在「设置 → 通用」里关掉。
 
@@ -49,20 +51,20 @@
 
 这个应用读得到你选中的文字和剪贴板，所以把代码公开，让你能自己看。
 
-- 剪贴板历史只存在本机的 `~/Library/Application Support/Shunshou/`，不上传，也没有账号。**目前没有加密**，靠系统账户权限保护。
+- 剪贴板历史只存在本机的 `~/Library/Application Support/Shaodai/`，不上传，也没有账号。**目前没有加密**，靠系统账户权限保护。
 - 密码管理器标为保密的内容不记录；1Password、Bitwarden、钥匙串等应用默认排除。
 - 只有点了 AI 动作，对应内容才会发给你填的服务。密钥存在钥匙串里。
 - 交给助手的内容放在链接里，由对应的应用或网站接收；没选文字、改用剪贴板内容时，会先让你确认。
 - 今天的小结在本机按规则整理。点“让 AI 总结”才会发出去，发之前会说明发给谁；图片和像密钥、密码的内容不发。
 - 只读浏览器当前网页的域名，用来判断要不要弹工具条，不读完整网址，也不记录。
 - 截图时画面只放在内存里，点了复制或保存才留下来，平时不看你的屏幕。
-- 右键菜单的扩展跑在系统沙盒里，只把你点了哪一项、路径是什么告诉顺手。新建和转换都是另存一份，不覆盖原来的文件。
+- 右键菜单的扩展跑在系统沙盒里，只把你点了哪一项、路径是什么告诉「捎带」。新建和转换都是另存一份，不覆盖原来的文件。
 - 检查更新只下载更新说明和安装包，不上传任何内容；更新服务器看得到你的网络地址。安装包的开发者签名不同时不会安装。
 - 日志里不写选中的文字和剪贴板内容。
 
 ## 从源码编译
 
-只想用的话，[下载安装包](https://shunshou.waytoagi.si/)就行。自己编译需要能用 Swift 6.2 的 Xcode，没有第三方依赖。
+只想用的话，[下载安装包](https://shaodai.waytoagi.si/)就行。自己编译需要能用 Swift 6.2 的 Xcode，没有第三方依赖。
 
 ```bash
 scripts/check.sh
@@ -72,7 +74,7 @@ scripts/check.sh
 scripts/package_app.sh
 ```
 
-第一条编译并跑全部测试，第二条打出 `dist/顺手.app`。没有设 `CODESIGN_IDENTITY` 时用临时签名：能用，但每次重编都要重新授权，也不会在线升级。
+第一条编译并跑全部测试，第二条打出 `dist/捎带.app`。没有设 `CODESIGN_IDENTITY` 时用临时签名：能用，但每次重编都要重新授权，也不会在线升级。
 
 - 目录、约定和容易踩的坑：[AGENTS.md](AGENTS.md)
 - 交互和取舍：[docs/design/interaction.md](docs/design/interaction.md)
@@ -80,7 +82,7 @@ scripts/package_app.sh
 
 ## 参与
 
-遇到问题或有想法，[提一个 issue](https://github.com/owenshen0907/shunshou/issues)。写清系统版本、顺手的版本、在哪个应用里、做了什么；不要贴真实的剪贴板内容、密钥或带隐私的截图。
+遇到问题或有想法，[提一个 issue](https://github.com/owenshen0907/shaodai/issues)。写清系统版本、「捎带」的版本、在哪个应用里、做了什么；不要贴真实的剪贴板内容、密钥或带隐私的截图。
 
 想改代码，先看 [AGENTS.md](AGENTS.md)，提交前跑一遍 `scripts/check.sh`。改动比较大时先开 issue 说一声，免得白做。你提交的代码按本项目的许可证发布。
 

@@ -5,8 +5,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PUBLISH=0; [[ "${1:-}" == "--publish" ]] && PUBLISH=1
-APP="dist/顺手.app"; MANIFEST="dist/latest.json"
-FEED="$(/usr/libexec/PlistBuddy -c "Print :ShunshouUpdateFeed" "$APP/Contents/Info.plist")"
+APP="dist/捎带.app"; MANIFEST="dist/latest.json"
+FEED="$(/usr/libexec/PlistBuddy -c "Print :ShaodaiUpdateFeed" "$APP/Contents/Info.plist")"
 BASE="${FEED%/latest.json}"
 # https://<桶>.<地域>.aliyuncs.com/<目录>
 HOST="$(sed -E 's#https://([^/]+)/.*#\1#' <<< "$FEED")"; BUCKET="${HOST%%.*}"; ENDPOINT="${HOST#*.}"; FOLDER="${BASE#https://"$HOST"/}"
