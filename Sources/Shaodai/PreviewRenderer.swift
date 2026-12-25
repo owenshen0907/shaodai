@@ -1,3 +1,5 @@
+// 会往参数给的目录写文件，所以不编进正式包：不然别的程序能借它的授权写。
+#if DEBUG
 import AppKit
 import ShaodaiCore
 import SwiftUI
@@ -328,3 +330,4 @@ enum PreviewRenderer {
         return NSBitmapImageRep(data: image.tiffRepresentation!)!.representation(using: .png, properties: [:])!
     }
 }
+#endif
