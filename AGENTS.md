@@ -62,7 +62,7 @@
 ## 检查
 
 - `scripts/check.sh`：编译和全部测试。
-- 看界面：`"$(swift build --show-bin-path)/Shaodai" --render-previews <目录>`，用示例数据出图，不读真实历史。后面再跟一个词，只出名字以它开头的，如 `settings-`、`capture`。
+- 看界面：`"$(swift build --show-bin-path)/Shaodai" --render-previews <目录>`，用示例数据出图，不读真实历史。后面再跟一个词，只出名字以它开头的，如 `settings-`、`capture`。只有调试版能用：除了演练那两个，会往参数给的路径写文件的开关，都要用 `#if DEBUG` 挡在正式包外面。
 - 量内存：同一个程序加 `--measure-memory`，用示例数据，不碰真实历史和系统剪贴板。
 - 验在线升级：打包后跑 `scripts/update_drill.sh`，在本机起更新源真的升级一次，约 20 秒。改 `Updater.swift`、`UpdateFeed.swift` 或打包脚本后必跑。
 - 验快捷键：同一个程序加 `--check-shortcuts`，真的发按键，要有授权。改 `HotKeyCenter`、`InputTap`、`ShortcutProbe` 后必跑。

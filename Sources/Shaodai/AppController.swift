@@ -35,7 +35,14 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var usedAsOf: Date?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        if CommandLine.arguments.contains("--render-previews") { return PreviewRenderer.run() }
+        if CommandLine.arguments.contains("--render-previews") {
+            #if DEBUG
+            return PreviewRenderer.run()
+            #else
+            print("只有 swift build 编出来的才能出图")
+            return NSApp.terminate(nil)
+            #endif
+        }
         if CommandLine.arguments.contains("--diagnose") { return Self.diagnose() }
         if CommandLine.arguments.contains("--measure-memory") { return MemoryCheck.run() }
         if CommandLine.arguments.contains("--check-shortcuts") { return ShortcutCheck.run() }

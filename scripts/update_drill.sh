@@ -87,6 +87,8 @@ REFUSED="$(ask "$SOURCE" refused) $(ask "$WORK/套正式包/捎带.app" refused)
 if [[ -e "$WORK/refused.txt" ]]; then echo "没通过	正式包认了演练开关"; FAILED=1
 elif [[ "$REFUSED" != *才能演练*才能演练* || ! -s "$WORK/control.txt" ]]; then echo "没通过	验演练开关时程序没跑起来：$REFUSED"; FAILED=1
 else echo "通过	正式包不认演练开关"; fi
+REFUSED="$(perl -e 'alarm 20; exec @ARGV' "$SOURCE/Contents/MacOS/Shaodai" --render-previews "$WORK/previews" capture 2>/dev/null || true)"
+if [[ -e "$WORK/previews" || "$REFUSED" != *才能出图* ]]; then echo "没通过	正式包能出预览图，或者没跑起来：$REFUSED"; FAILED=1; else echo "通过	正式包不能出预览图"; fi
 MOUNTED="$(hdiutil info)"
 if [[ "$MOUNTED" == *shaodai-drill* || "$MOUNTED" == */com.owen.shaodai/update-* ]]; then echo "没通过	有安装包没有推出"; FAILED=1; fi
 # `URLSession.download` 会留下没下完的，大小正好是安装包的一半。
