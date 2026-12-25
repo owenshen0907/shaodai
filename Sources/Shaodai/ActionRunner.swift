@@ -147,7 +147,7 @@ final class ActionRunner {
     }
 
     /// 正在写进日历或提醒事项。退出前要等它写完。
-    private(set) var writing: Task<Void, Never>?
+    var writing: Task<Void, Never>?
 
     /// 系统服务没有响应时的退路。
     private func pasteYourself(_ text: String, into id: String) {

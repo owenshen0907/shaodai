@@ -43,7 +43,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if CommandLine.arguments.contains("--check-finder") { return FinderCheck.run() }
         if CommandLine.arguments.contains("--check-translation") { return TranslationCheck.run() }
         if CommandLine.arguments.contains("--occupy-shortcut") { return ShortcutCheck.occupy() }
-        if CommandLine.arguments.contains("--update-drill") { return UpdateDrill.run() }
+        if CommandLine.arguments.contains("--update-drill") {
+            runner.writing = Task {} // 当作刚加过日历，退出前要先等它
+            return UpdateDrill.run()
+        }
         if CommandLine.arguments.contains("--update-drill-done") { return UpdateDrill.finish() }
         // 同时开两份会重复弹窗、重复记录。
         if let id = Bundle.main.bundleIdentifier,
