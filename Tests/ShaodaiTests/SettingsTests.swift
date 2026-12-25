@@ -14,6 +14,17 @@ import Testing
         try body(defaults, directory)
     }
 
+    /// 写死的值要和系统里的一样。以前的系统没有这两个，不用比。
+    @Test func accessValuesMatchTheSystem() throws {
+        guard #available(macOS 27.3, *) else { return }
+        func system(_ name: String) throws -> String {
+            let found = try #require(dlsym(UnsafeMutableRawPointer(bitPattern: -2), name), "系统里没有 \(name)")
+            return found.assumingMemoryBound(to: Unmanaged<CFString>.self).pointee.takeUnretainedValue() as String
+        }
+        #expect(try system("kAXTrustedCheckOptionTargetBundleIdentifier") == Access.targetKey)
+        #expect(try system("kAXTrustedCheckTargetAllApplications") == Access.allApps)
+    }
+
     @Test func windowIsExactlyAsTallAsItsContent() {
         _ = NSApplication.shared
         make { defaults, directory in
