@@ -108,11 +108,22 @@ final class Updater {
         do {
             try await UpdatePackage.install(staged, manifest, over: bundle)
             try UpdatePackage.reopen(bundle, arguments: arguments)
-            NSApp.terminate(nil)
+            Self.quit()
         } catch {
             // 临时目录可能被系统清掉了，重新检查一次就会重新下载。
             state = .failed(error as? UpdateProblem ?? .cannotReplace)
             discard()
+        }
+    }
+
+    /// 在 `Task` 里要这样退出。直接调 `terminate` 会占住主队列，退出前要等日历写完的话，等的那段永远轮不到，应用就卡住了。
+    static func quit() {
+        RunLoop.main.perform(inModes: [.common]) {
+            MainActor.assumeIsolated {
+                // 开着小窗时系统会拒绝退出。
+                for window in NSApp.windows { window.sheets.forEach(window.endSheet) }
+                NSApp.terminate(nil)
+            }
         }
     }
 
@@ -295,7 +306,7 @@ nonisolated enum UpdatePackage {
 /// 只有更新地址在本机的演练副本才认这两个开关，正式包什么都不做就退出：要是也认，别的程序就能借它的授权写文件。
 enum UpdateDrill {
     static func run() {
-        guard let done = file(after: "--update-drill") else { return NSApp.terminate(nil) }
+        guard let done = file(after: "--update-drill") else { return Updater.quit() }
         Task {
             let updater = Updater(settings: nil)
             print("现在是 \(updater.versionText)（\(updater.version.build)）")
@@ -303,13 +314,19 @@ enum UpdateDrill {
             guard let ready = updater.ready else {
                 if case .failed(let problem) = updater.state { print("停下：\(problem)") } else { print("停下：\(updater.state)") }
                 if let folder = updater.folder { print("没有删掉：\(folder.path)") }
-                return NSApp.terminate(nil)
+                return Updater.quit()
             }
             print("下好并验过：\(ready.version)（\(ready.build)）")
+            // 当作设置窗口上正开着小窗。两个窗口都是透明的。
+            let sheet = NSWindow()
+            for window in [window, sheet] { window.alphaValue = 0 }
+            window.beginSheet(sheet) { _ in }
             await updater.install(arguments: ["--update-drill-done", done])
-            if case .failed(let problem) = updater.state { print("停下：\(problem)"); NSApp.terminate(nil) }
+            if case .failed(let problem) = updater.state { print("停下：\(problem)"); Updater.quit() }
         }
     }
+
+    private static let window = NSWindow()
 
     static func finish() {
         if let done = file(after: "--update-drill-done") {

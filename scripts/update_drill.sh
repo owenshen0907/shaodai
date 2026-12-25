@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 SOURCE="dist/捎带.app"
-WORK="$(mktemp -d "${TMPDIR:-/tmp}/shaodai-drill.XXXXXX")"
+WORK="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/shaodai-drill.XXXXXX")" && pwd -P)"  # 要真实路径，不然收尾时停不掉卡住的程序
 PORT=$((20000 + RANDOM % 20000))
 IDENTITY="$(codesign -dvv "$SOURCE" 2>&1 | sed -n 's/^Authority=\(Developer ID Application: .*\)$/\1/p' | head -1)"
 [[ -n "$IDENTITY" ]] || { echo "先用 Developer ID 打包" >&2; exit 1; }
