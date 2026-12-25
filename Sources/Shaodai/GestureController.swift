@@ -65,9 +65,14 @@ final class GestureController {
 
     /// 重新授权后要整个重来。
     func restart() {
+        stop()
+        apply(options)
+    }
+
+    func stop() {
+        guard running != nil else { return }
         tap.stop()
         running = nil
-        apply(options)
     }
 
     // MARK: 浮层
