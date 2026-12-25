@@ -22,7 +22,10 @@ final class Updater {
     private let settings: AppSettings?
     private let bundle: URL
     @ObservationIgnored private var timer: Task<Void, Never>?
-    /// 验过的新版本放在这里，和应用在同一个磁盘上。
+    /// 下载和取出新版用的临时文件夹，和应用在同一个磁盘上。没删成就还记着。
+    @ObservationIgnored private(set) var folder: URL?
+    @ObservationIgnored private var fetching: Task<URL, any Error>?
+    /// 验过的新版本，在 `folder` 里。
     @ObservationIgnored private var staged: URL?
     /// 自动检查时发现新版，且已经下好。
     @ObservationIgnored var onReady: (UpdateManifest) -> Void = { _ in }
@@ -35,6 +38,9 @@ final class Updater {
         let url = (bundle.object(forInfoDictionaryKey: "ShaodaiUpdateFeed") as? String).flatMap(URL.init(string:))
         // 临时签名的开发版认不出“同一个身份”，干脆不更新。
         feed = url.flatMap { UpdateFeed.isAllowed($0) && UpdatePackage.team != nil ? $0 : nil }
+        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: nil) { [weak self] _ in
+            MainActor.assumeIsolated { self?.stop() }
+        }
     }
 
     /// 预览图用固定状态。
@@ -82,10 +88,17 @@ final class Updater {
             case .available:
                 try UpdatePackage.checkPlace(bundle)
                 state = .downloading(manifest)
-                staged = try await UpdatePackage.fetch(manifest, from: UpdateFeed.packageURL(manifest, feed: feed), replacing: bundle)
+                let folder = try UpdatePackage.makeFolder(for: bundle)
+                self.folder = folder
+                let fetching = Task { try await UpdatePackage.fetch(manifest, from: UpdateFeed.packageURL(manifest, feed: feed), into: folder) }
+                self.fetching = fetching
+                staged = try await fetching.value
                 state = .ready(manifest)
             }
-        } catch { state = .failed(UpdateProblem(error)) }
+        } catch {
+            state = .failed(UpdateProblem(error))
+            discard()
+        }
     }
 
     /// 换成新版并重新打开。`arguments` 只给演练用。
@@ -98,9 +111,23 @@ final class Updater {
             NSApp.terminate(nil)
         } catch {
             // 临时目录可能被系统清掉了，重新检查一次就会重新下载。
-            self.staged = nil
             state = .failed(error as? UpdateProblem ?? .cannotReplace)
+            discard()
         }
+    }
+
+    /// 丢掉下载的东西。正在替换时不能动：删到一半的应用可能被换上去。
+    private func discard() {
+        guard state != .installing, let folder else { return }
+        staged = nil
+        do { try FileManager.default.removeItem(at: folder); self.folder = nil } catch {}
+    }
+
+    /// 要退出了。没装的下次打开会重新下，这次的不留。正在取的先叫停，等它推出安装盘。
+    private func stop() {
+        fetching?.cancel()
+        UpdatePackage.waitForFetch()
+        discard()
     }
 
     private static func manifest(at feed: URL) async throws -> UpdateManifest {
@@ -133,25 +160,26 @@ nonisolated enum UpdatePackage {
         guard FileManager.default.isWritableFile(atPath: bundle.deletingLastPathComponent().path), FileManager.default.isWritableFile(atPath: bundle.path) else { throw .cannotReplace }
     }
 
-    /// 下载、验签名、取出应用，返回验过的新应用。
-    @concurrent static func fetch(_ manifest: UpdateManifest, from url: URL, replacing bundle: URL) async throws -> URL {
-        let files = FileManager.default
-        let folder = try files.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: bundle, create: true)
-        var isDone = false
-        defer { if !isDone { try? files.removeItem(at: folder) } }
+    static func makeFolder(for bundle: URL) throws -> URL {
+        try FileManager.default.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: bundle, create: true)
+    }
 
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 60)
-        request.setValue("Shaodai", forHTTPHeaderField: "User-Agent")
-        let session = URLSession(configuration: .ephemeral)
-        defer { session.finishTasksAndInvalidate() }
-        let (temporary, response) = try await session.download(for: request)
+    /// 正在取的。hdiutil 和 ditto 是另外的进程，应用先退出的话，安装盘会一直挂着。
+    private static let fetches = DispatchGroup()
+    static func waitForFetch() { _ = fetches.wait(timeout: .now() + 10) }
+
+    /// 下载、验签名、取出应用，返回验过的新应用。文件都放在 `folder` 里，没做成时由调用的一方删。
+    @concurrent static func fetch(_ manifest: UpdateManifest, from url: URL, into folder: URL) async throws -> URL {
+        fetches.enter()
+        defer { fetches.leave() }
+        let files = FileManager.default
         let image = folder.appendingPathComponent("update.dmg")
-        try files.moveItem(at: temporary, to: image)
-        guard (response as? HTTPURLResponse)?.statusCode == 200, try UpdateFeed.matches(image, manifest) else { throw UpdateProblem.badDownload }
+        guard try await download(url, to: image, limit: manifest.bytes) == 200, try UpdateFeed.matches(image, manifest) else { throw UpdateProblem.badDownload }
 
         // 先验安装包的签名，再打开它。
         guard let team else { throw UpdateProblem.noFeed }
         try check(image, "anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = \"\(team)\"")
+        try Task.checkCancellation()
         // 不能挂在系统的临时目录里：那里的安装盘要「完全磁盘访问」才读得到，正常打开的应用会被拒绝。
         let app = folder.appendingPathComponent("new.app")
         let mount = try files.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
@@ -161,14 +189,37 @@ nonisolated enum UpdatePackage {
         defer { rmdir(mount.path) }
         guard run("/usr/bin/hdiutil", ["attach", image.path, "-nobrowse", "-noautoopen", "-readonly", "-mountpoint", mount.path]) else { throw UpdateProblem.badPackage }
         defer { if !run("/usr/bin/hdiutil", ["detach", mount.path]) { _ = run("/usr/bin/hdiutil", ["detach", mount.path, "-force"]) } }
+        try Task.checkCancellation()
         let apps = try files.contentsOfDirectory(at: mount, includingPropertiesForKeys: [.isSymbolicLinkKey]).filter {
             $0.pathExtension == "app" && (try? $0.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == false
         }
         guard apps.count == 1, run("/usr/bin/ditto", [apps[0].path, app.path]) else { throw UpdateProblem.badPackage }
         try verify(app, manifest)
         try? files.removeItem(at: image)
-        isDone = true
         return app
+    }
+
+    /// 边收边写进 `file`，返回状态码。比 `limit` 多就停，不管服务器说有多大。
+    /// 不用 `URLSession.download`：它中途断开或应用退出时，会把下了一半的文件留在系统临时目录里。
+    private static func download(_ url: URL, to file: URL, limit: Int) async throws -> Int? {
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 60)
+        request.setValue("Shaodai", forHTTPHeaderField: "User-Agent")
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.invalidateAndCancel() }
+        let (bytes, response) = try await session.bytes(for: request)
+        guard let status = (response as? HTTPURLResponse)?.statusCode, status == 200 else { return (response as? HTTPURLResponse)?.statusCode }
+        try Data().write(to: file)
+        let handle = try FileHandle(forWritingTo: file)
+        defer { try? handle.close() }
+        var chunk = Data(), total = 0
+        for try await byte in bytes {
+            chunk.append(byte)
+            total += 1
+            if total > limit { break }
+            if chunk.count == 1 << 16 { try handle.write(contentsOf: chunk); chunk.removeAll(keepingCapacity: true) }
+        }
+        try handle.write(contentsOf: chunk)
+        return status
     }
 
     /// 装之前再验一遍：从下好到用户点头，中间可能隔了几天。
@@ -211,6 +262,15 @@ nonisolated enum UpdatePackage {
               SecStaticCodeCheckValidity(code, flags, requirement) == errSecSuccess else { throw .wrongSigner }
     }
 
+    /// 正在运行的这一份是不是演练副本：签名里封着的更新地址在本机。
+    /// 要让系统核对运行中的程序。`Bundle.main` 跟着启动路径走，磁盘上的包运行中也能被换掉，看它们都会被骗。
+    static var isDrillCopy: Bool {
+        var running: SecCode?, requirement: SecRequirement?
+        guard SecCodeCopySelf([], &running) == errSecSuccess, let running,
+              SecRequirementCreateWithString(#"info[ShaodaiUpdateFeed] = "http://127.0.0.1:"*"# as CFString, [], &requirement) == errSecSuccess, let requirement else { return false }
+        return SecCodeCheckValidity(running, [], requirement) == errSecSuccess
+    }
+
     private static func ownCode() -> SecStaticCode? {
         var running: SecCode?, code: SecStaticCode?
         guard SecCodeCopySelf([], &running) == errSecSuccess, let running, SecCodeCopyStaticCode(running, [], &code) == errSecSuccess else { return nil }
@@ -231,30 +291,39 @@ nonisolated enum UpdatePackage {
 
 /// 开发用：`捎带.app/Contents/MacOS/Shaodai --update-drill <文件>`，把检查、下载、验签、替换、重新打开真的走一遍。
 /// 只动它自己那一份应用，不开界面，不读历史和设置。新的那一份打开后把版本写进文件就退出。
+///
+/// 只有更新地址在本机的演练副本才认这两个开关，正式包什么都不做就退出：要是也认，别的程序就能借它的授权写文件。
 enum UpdateDrill {
     static func run() {
-        let arguments = CommandLine.arguments
-        guard let index = arguments.firstIndex(of: "--update-drill"), index + 1 < arguments.count else { return NSApp.terminate(nil) }
+        guard let done = file(after: "--update-drill") else { return NSApp.terminate(nil) }
         Task {
             let updater = Updater(settings: nil)
             print("现在是 \(updater.versionText)（\(updater.version.build)）")
             await updater.check()
             guard let ready = updater.ready else {
                 if case .failed(let problem) = updater.state { print("停下：\(problem)") } else { print("停下：\(updater.state)") }
+                if let folder = updater.folder { print("没有删掉：\(folder.path)") }
                 return NSApp.terminate(nil)
             }
             print("下好并验过：\(ready.version)（\(ready.build)）")
-            await updater.install(arguments: ["--update-drill-done", arguments[index + 1]])
+            await updater.install(arguments: ["--update-drill-done", done])
             if case .failed(let problem) = updater.state { print("停下：\(problem)"); NSApp.terminate(nil) }
         }
     }
 
     static func finish() {
-        let arguments = CommandLine.arguments
-        if let index = arguments.firstIndex(of: "--update-drill-done"), index + 1 < arguments.count {
+        if let done = file(after: "--update-drill-done") {
             let updater = Updater(settings: nil)
-            try? "\(updater.versionText) (\(updater.version.build))\n".write(toFile: arguments[index + 1], atomically: true, encoding: .utf8)
+            // 已有的文件不覆盖。
+            try? Data("\(updater.versionText) (\(updater.version.build))\n".utf8).write(to: URL(fileURLWithPath: done), options: .withoutOverwriting)
         }
         NSApp.terminate(nil)
+    }
+
+    private static func file(after flag: String) -> String? {
+        guard UpdatePackage.isDrillCopy else { print("只有更新地址在本机的演练副本才能演练"); return nil }
+        let arguments = CommandLine.arguments
+        guard let index = arguments.firstIndex(of: flag), index + 1 < arguments.count else { return nil }
+        return arguments[index + 1]
     }
 }

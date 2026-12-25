@@ -520,6 +520,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /// 正等着写进日历、提醒事项的，写完再退。
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         toast.finish()
+        // 退出前可能要等更新收拾好，主线程停着，拦下来的按键和点击没人处理。
+        gestures.stop()
         guard let writing = runner.writing else { return .terminateNow }
         Task {
             await writing.value
