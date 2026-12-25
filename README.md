@@ -67,7 +67,7 @@
 
 ## 从源码编译
 
-只想用的话，[下载安装包](https://shaodai.waytoagi.si/)就行。自己编译需要能用 Swift 6.2 的 Xcode，没有第三方依赖。
+只想用的话，[下载安装包](https://shaodai.waytoagi.si/)就行。自己编译需要 Xcode 27，没有第三方依赖。
 
 ```bash
 scripts/check.sh

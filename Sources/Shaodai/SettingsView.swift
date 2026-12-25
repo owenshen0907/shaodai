@@ -6,22 +6,27 @@ import SwiftUI
 /// macOS 27.3 起，用户可以只允许捎带操作一部分应用。这时 `AXIsProcessTrusted()` 照样返回真，要另外问。
 /// 结果随时会变，用的时候现问，不要存。
 enum Access {
+    // 就是系统的 `kAXTrustedCheckOptionTargetBundleIdentifier` 和 `kAXTrustedCheckTargetAllApplications`。
+    // 直接写值，因为 Xcode 27.0 的 SDK 里还没有这两个名字。
+    static let targetKey = "AXTrustedCheckOptionTargetBundleIdentifier"
+    static let allApps = "*"
+
     /// 能不能操作这个应用。
     static func allows(_ app: NSRunningApplication) -> Bool {
         guard AXIsProcessTrusted() else { return false }
         guard #available(macOS 27.3, *), let id = app.bundleIdentifier else { return true }
-        return AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionTargetBundleIdentifier: id] as CFDictionary)
+        return AXIsProcessTrustedWithOptions([targetKey: id] as CFDictionary)
     }
 
     static var coversAllApps: Bool {
         guard #available(macOS 27.3, *) else { return AXIsProcessTrusted() }
-        return AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionTargetBundleIdentifier: kAXTrustedCheckTargetAllApplications] as CFDictionary)
+        return AXIsProcessTrustedWithOptions([targetKey: allApps] as CFDictionary)
     }
 
     /// 请系统来问用户。27.3 起直接请求全部应用，否则要一个一个允许。
     static func request() {
-        var options: [CFString: Any] = ["AXTrustedCheckOptionPrompt" as CFString: true]
-        if #available(macOS 27.3, *) { options[kAXTrustedCheckOptionTargetBundleIdentifier] = kAXTrustedCheckTargetAllApplications }
+        var options: [String: Any] = ["AXTrustedCheckOptionPrompt": true]
+        if #available(macOS 27.3, *) { options[targetKey] = allApps }
         _ = AXIsProcessTrustedWithOptions(options as CFDictionary)
     }
 }
