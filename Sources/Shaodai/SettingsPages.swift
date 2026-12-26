@@ -177,6 +177,7 @@ struct ClipboardPage: View {
                     Button("清空…", role: .destructive) { confirming = true }.buttonStyle(PanelButton())
                 }
             }
+            ShareBlocks(settings: settings)
         }
         .task { current = await usage() }
         .confirmationDialog("清空剪贴板历史？", isPresented: $confirming) {

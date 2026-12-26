@@ -21,6 +21,8 @@ let package = Package(
             dependencies: ["ShaodaiCore"],
             swiftSettings: [.defaultIsolation(MainActor.self)]
         ),
+        // 命令行 shaodai，打包时放进应用的 Helpers 里。这里不能就叫 shaodai：磁盘不分大小写，会和应用的程序撞名。
+        .executableTarget(name: "ShaodaiCLI", dependencies: ["ShaodaiCore"]),
         .testTarget(name: "ShaodaiCoreTests", dependencies: ["ShaodaiCore"]),
         .testTarget(name: "ShaodaiTests", dependencies: ["Shaodai", "ShaodaiCore"],
                     swiftSettings: [.defaultIsolation(MainActor.self)]),

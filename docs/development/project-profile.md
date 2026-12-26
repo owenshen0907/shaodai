@@ -11,6 +11,7 @@
 |---|---|---|---|---|---|
 | macOS 应用 | `Sources/Shaodai` | 已有 | `VERSION`；构建号是 Git 提交数加 9 | `scripts/check.sh` | 设置写 UserDefaults；动作写 `library.json`，布局写 `layout.json`（换模板前的一份在 `layout.previous.json`），快捷键写 `shortcuts.json`，免打扰名单在 UserDefaults 的 `popupRules`，扩展放 `Extensions/`。旧的 `actions.json` 只读不改 |
 | 访达扩展 | `Sources/ShaodaiFinder` | 0.7.0 新增 | 同上 | `--check-finder` | 不写任何数据，只向应用传话 |
+| 命令行 | `Sources/ShaodaiCLI` | 待发布 | 同上；输出格式的版本在 `ShareCommand.format` | `scripts/cli_drill.sh` | 只读 `clips.sqlite` 和设置，除了 `--out` 指定的新文件什么都不写。格式见 [../cli.md](../cli.md) |
 | 本地领域层 | `Sources/ShaodaiCore` | 已有 | 同上 | 同上 | `ClipStore` 是 `clips.sqlite` 的唯一写入方 |
 | 下载页 | `site/` | 已上线 `shaodai.waytoagi.si`；`shunshou.waytoagi.si` 转到它 | Git 提交 | `scripts/check_site.py` | 不收集、不写任何数据 |
 | 服务端 | 无 | 无 | — | — | — |
@@ -23,6 +24,7 @@
 |---|---|---|
 | Bundle ID | `com.owen.shaodai`（`App/Info.plist`） | 改了会丢系统授权、设置和开机启动。0.7.0 及以前是 `com.owen.shunshou`，搬家见 [release.md](release.md) 的「改名」 |
 | 访达扩展 | Bundle ID `com.owen.shaodai.finder`，消息端口 `com.owen.shaodai.finder.menu`（同时写在 `App/Finder.entitlements` 和 `FinderMenu.swift`） | 改了用户要重新打开扩展；端口名两处要一起改 |
+| 命令行 | 应用包里的 `Contents/Helpers/shaodai`，签名标识 `com.owen.shaodai.cli`；读设置里的 `sharesHistory`、`shareBlockedApps`、`excludedApps` | 用户的链接指着这个位置，挪了会断；输出格式只加字段 |
 | 签名团队 | 个人 Developer ID，由 `CODESIGN_IDENTITY` 传入 | 换团队要重新授权 |
 | 钥匙串服务名 | `com.owen.shaodai.ai`，账户为服务商标识；`com.owen.shaodai.secrets`，账户为用户起的名字 | 改了读不到旧密钥 |
 | 内置动作和模板编号 | `ActionLibrary.swift`、`Kit.swift` | 布局和快捷键靠它记，改了会失效 |
