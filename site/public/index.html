@@ -38,8 +38,8 @@
       <div class="offer">
         <p class="lead">捎带是一个 Mac 菜单栏小工具。在任何应用里选中文字，翻译、搜索、记进日历都在旁边；剪贴板历史、截图和锁屏也归它管。</p>
         <div class="get">
-          <a class="download" href="https://owenshen-aitool-assets.oss-cn-shanghai.aliyuncs.com/releases/shaodai/Shaodai-0.8.0-13.dmg"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>下载 Mac 版</a>
-          <p class="small muted">0.8.0 公开测试版 · 3.1 MB · Apple 芯片 · macOS 14 或更新</p>
+          <a class="download" href="https://owenshen-aitool-assets.oss-cn-shanghai.aliyuncs.com/releases/shaodai/Shaodai-0.8.1-24.dmg"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>下载 Mac 版</a>
+          <p class="small muted">0.8.1 公开测试版 · 3.8 MB · Apple 芯片 · macOS 14 或更新</p>
         </div>
         <p class="small muted on-phone">这是 Mac 应用，请在 Mac 上打开这一页下载。</p>
       </div>
@@ -91,7 +91,7 @@
     <section id="install" class="grid" aria-labelledby="install-title">
       <div class="side install-head">
         <h2 id="install-title">装到 Mac 上</h2>
-        <a class="download" href="https://owenshen-aitool-assets.oss-cn-shanghai.aliyuncs.com/releases/shaodai/Shaodai-0.8.0-13.dmg"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>下载 Mac 版</a>
+        <a class="download" href="https://owenshen-aitool-assets.oss-cn-shanghai.aliyuncs.com/releases/shaodai/Shaodai-0.8.1-24.dmg"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>下载 Mac 版</a>
       </div>
       <ol class="main steps">
         <li><h3>拖进「应用程序」</h3><p>双击下载的安装包，把「捎带」拖过去，再从「应用程序」里打开。</p></li>
@@ -107,6 +107,7 @@
           <summary>哪些内容留在本机，哪些会发出去</summary>
           <dl>
             <div><dt>剪贴板历史只在你的 Mac 上</dt><dd>不上传，也没有账号。但它目前没有加密，靠系统账户的权限保护；能登录你这个账户的人，就能看到。</dd></div>
+            <div><dt>别的软件要你同意才读得到</dt><dd>默认不给。在「设置 → 剪贴板」里打开后，这台电脑上的软件能用命令看历史，看着像密码、密钥、验证码和卡号的不给。它们拿到后怎么用，捎带管不了。</dd></div>
             <div><dt>保密的内容不记</dt><dd>密码管理器标为保密的不会进历史，1Password、Bitwarden 和钥匙串默认排除。你也可以自己加要排除的应用。</dd></div>
             <div><dt>点了才会发出去</dt><dd>翻译用 macOS 自带的，在本机完成。点润色、总结这类 AI 动作，选中的文字才会发给你自己填的服务；点搜索或交给助手，会交给对应的网站或应用。密钥存在系统钥匙串里。</dd></div>
             <div><dt>平时不看你的屏幕</dt><dd>只有按下截图才会取一次画面，放在内存里，点了复制或保存才留下来。</dd></div>
@@ -127,23 +128,21 @@
           </dl>
         </details>
         <details id="release">
-          <summary>0.8.0 有什么变化</summary>
+          <summary>0.8.1 有什么变化</summary>
           <ul class="changes">
-            <li>「顺手」改名叫「捎带」。</li>
-            <li>第一次打开会把旧的剪贴板历史、布局、快捷键和设置搬过来，旧的数据不改也不删。</li>
-            <li>系统授权、登录时启动和右键菜单要重新打开一次。</li>
-            <li>翻译改用 macOS 自带的，译文就在选中的文字旁边，不用密钥。需要 macOS 15 或更新。</li>
-            <li>选中文字后只摆最常用的三四个动作，其余在「更多」里。</li>
-            <li>在一个应用里一直没点过工具条，就自动只留一个小图标，可以关掉。</li>
+            <li>可以让这台电脑上别的软件读剪贴板历史。默认关着，要你自己在「设置 → 剪贴板」里打开；它们只能看，不能改也不能删。</li>
+            <li>密码、密钥、验证码、银行卡号这些不给别的软件看，也可以自己加不给的应用。</li>
+            <li>修好更新时一直停在「正在更新…」。更新到这一版时如果还停住，在「活动监视器」里强制退出「捎带」，新版会自己打开。</li>
+            <li>更新时断网或中途退出，不再留下没下完的安装包。</li>
           </ul>
-          <p class="small muted checksum">安装包 SHA-256：eb8f4e8d38211d22aa8a36ff65f1a07907a484ac767af59988b6b08a8a352bb9</p>
+          <p class="small muted checksum">安装包 SHA-256：6f56d27d0cd6f1eab9fa0d0831e93ed7ad648b1bf9adb3e421b2e2463159d465</p>
         </details>
       </div>
     </section>
   </main>
 
   <footer class="page small muted">
-    <p>捎带 0.8.0 公开测试版</p>
+    <p>捎带 0.8.1 公开测试版</p>
     <a href="https://owenshen.top/products">看看其他产品</a>
   </footer>
 </body>

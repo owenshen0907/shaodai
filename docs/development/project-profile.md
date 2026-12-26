@@ -11,7 +11,7 @@
 |---|---|---|---|---|---|
 | macOS 应用 | `Sources/Shaodai` | 已有 | `VERSION`；构建号是 Git 提交数加 9 | `scripts/check.sh` | 设置写 UserDefaults；动作写 `library.json`，布局写 `layout.json`（换模板前的一份在 `layout.previous.json`），快捷键写 `shortcuts.json`，免打扰名单在 UserDefaults 的 `popupRules`，扩展放 `Extensions/`。旧的 `actions.json` 只读不改 |
 | 访达扩展 | `Sources/ShaodaiFinder` | 0.7.0 新增 | 同上 | `--check-finder` | 不写任何数据，只向应用传话 |
-| 命令行 | `Sources/ShaodaiCLI` | 待发布 | 同上；输出格式的版本在 `ShareCommand.format` | `scripts/cli_drill.sh` | 只读 `clips.sqlite` 和设置，除了 `--out` 指定的新文件什么都不写。格式见 [../cli.md](../cli.md) |
+| 命令行 | `Sources/ShaodaiCLI` | 已发布（0.8.1 起） | 同上；输出格式的版本在 `ShareCommand.format` | `scripts/cli_drill.sh` | 只读 `clips.sqlite` 和设置，除了 `--out` 指定的新文件什么都不写。格式见 [../cli.md](../cli.md) |
 | 本地领域层 | `Sources/ShaodaiCore` | 已有 | 同上 | 同上 | `ClipStore` 是 `clips.sqlite` 的唯一写入方 |
 | 下载页 | `site/` | 已上线 `shaodai.waytoagi.si`；`shunshou.waytoagi.si` 转到它 | Git 提交 | `scripts/check_site.py` | 不收集、不写任何数据 |
 | 服务端 | 无 | 无 | — | — | — |
@@ -42,5 +42,5 @@
 
 - 本地打包：`scripts/package_app.sh`，产物 `dist/捎带.app`；设 `CODESIGN_IDENTITY` 用自己的身份签名。
 - 在线升级：应用自己实现，不带第三方组件。做包、演练、发布见 [release.md](release.md)。
-- 只构建本机架构；没有 CI。0.5.0、0.5.1、0.7.0 已于 2026-12-23 以「顺手」的名字公开发布，0.8.0 于 2026-12-25 以「捎带」公开，见 [release.md](release.md)。
-- 公证：脚本支持 `NOTARIZE=1`，应用和安装包各提交一次。0.5.0、0.5.1、0.7.0 都已实际通过。
+- 只构建本机架构；没有 CI。0.5.0、0.5.1、0.7.0 已于 2026-12-23 以「顺手」的名字公开发布，0.8.0 于 2026-12-25 以「捎带」公开，0.8.1 于 2026-12-26 公开，见 [release.md](release.md)。
+- 公证：脚本支持 `NOTARIZE=1`，应用和安装包各提交一次。0.5.0、0.5.1、0.7.0、0.8.0、0.8.1 都已实际通过。
