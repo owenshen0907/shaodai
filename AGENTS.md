@@ -10,6 +10,7 @@
 - 截图：`Capture*.swift`。选区、标注和工具条位置的判断在 `ShaodaiCore/Capture.swift`，`CaptureView` 只管收事件和画。屏幕上看到的和存下来的都走 `CaptureRenderer`。
 - 系统动作：清单在 `ShaodaiCore/SystemAction.swift`，做法在 `SystemControl.swift`。
 - 访达右键菜单：摆什么由 `ShaodaiCore/FinderMenu.swift` 决定，`FinderMenuHost` 执行；`Sources/ShaodaiFinder/` 是沙盒里的扩展，只传话，不要往里加逻辑。空白文档的底子由 `scripts/make_templates.py` 生成。
+- 命令行 `shaodai`：给别的软件只读地问历史，格式见 [docs/cli.md](docs/cli.md)。`ShaodaiCore/ShareCommand.swift` 管参数和输出，`ShareReader` 读库，`ShareGuard` 和 `SensitiveText` 判断哪些不给；`Sources/ShaodaiCLI/` 只是入口，不要放逻辑，也不要引用应用的代码。
 - `App/Art/`：空状态的小插画，每张拆成墨色和球两个蒙版，颜色由 `Look.swift` 的 `Artwork` 上。
 - `site/`：下载页，纯静态，说明和间距规则见 [site/README.md](site/README.md)。
 - `Tests/`：剪贴板测试用独立命名的剪贴板，不碰系统剪贴板；AI 测试用假网络层。
@@ -57,6 +58,10 @@
 - 在 `Task` 里退出要用 `Updater.quit()`，不要直接调 `NSApp.terminate`：退出前要等日历写完时会卡死，开着小窗时系统会拒绝退出。演练会装成这两种情况来升级。
 - 下载安装包不要用 `URLSession.download`：断网或退出时会把没下完的文件留在系统临时目录。
 - 改 Bundle ID 或签名团队后，老版本认不出新版本，在线升级会断，只能让用户手动装一次。
+- 命令行只读：不建表、不改库，分小批读，不长时间占着，否则应用清理时要等 2 秒。打开前先看开关，关着时连历史库都不碰。
+- 命令行的开关和名单只能由用户在设置里改，不要加参数或环境变量去绕过。样例数据（`SHAODAI_SAMPLE`）只有调试版认，设置和历史要一起换，不能只换一样。
+- 不给的内容只能回一个全库总数 `withheld`，不能随筛选变，也不能说原因，否则能试出来。改输出格式只能加字段。
+- 应用包里的命令放在 `Helpers`，不能放进 `MacOS`：磁盘不分大小写，`shaodai` 会盖掉 `Shaodai`。
 - 任何日志、报错都不能带选中内容、剪贴板内容和密钥。
 
 ## 检查
@@ -68,6 +73,7 @@
 - 验快捷键：同一个程序加 `--check-shortcuts`，真的发按键，要有授权。改 `HotKeyCenter`、`InputTap`、`ShortcutProbe` 后必跑。
 - 验截图：同一个程序加 `--check-capture`，真的取一次屏幕、盖一次遮罩，两秒内收起，画面不留。要有录屏授权，从终端运行借的是终端的。改 `Capture*.swift` 后必跑。
 - 验右键菜单：`dist/捎带.app/Contents/MacOS/Shaodai --check-finder`，在扩展自己的沙盒里问一次菜单。改 `FinderMenu*.swift`、`Sources/ShaodaiFinder/` 或两份 `App/Finder*` 后必跑。
+- 验命令行：`scripts/cli_drill.sh`，用编的历史把每个命令真跑一遍，约 10 秒；加 `--show` 看输出。改 `Share*.swift`、`SensitiveText.swift`、`ClipStore.swift` 或 `Sources/ShaodaiCLI/` 后必跑。
 - 验翻译：同一个程序加 `--check-translation`，列出语言包装了没有，装了的真的弹卡片翻一句自带的例句。改 `SystemTranslation.swift`、`ResultCard.swift` 后必跑；不替用户下载语言包。
 - 看授权：`open -n -W dist/捎带.app --stdout <文件> --args --diagnose`。
 - 取词、粘贴、悬停效果只能在授权后的真机上验，单元测试覆盖不到。

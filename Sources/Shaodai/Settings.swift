@@ -84,7 +84,11 @@ final class AppSettings {
     var maxItems: Int { didSet { defaults.set(maxItems, forKey: "maxItems") } }
     var maxAgeDays: Int { didSet { defaults.set(maxAgeDays, forKey: "maxAgeDays") } }
     /// 这些应用里不弹工具条，复制的内容也不进历史。
-    var excludedApps: [String] { didSet { defaults.set(excludedApps, forKey: "excludedApps") } }
+    var excludedApps: [String] { didSet { defaults.set(excludedApps, forKey: ShareSettings.excludedKey) } }
+    /// 让这台电脑上别的软件用命令 shaodai 读历史。默认关着，只能由用户在设置里打开；命令行读的是同一处设置。
+    var sharesHistory: Bool { didSet { defaults.set(sharesHistory, forKey: ShareSettings.enabledKey) } }
+    /// 这些应用的内容照样记，但不给别的软件看。
+    var shareBlockedApps: [String] { didSet { defaults.set(shareBlockedApps, forKey: ShareSettings.blockedKey) } }
     /// 哪些网站、应用里只留小图标，或者干脆不弹。
     var popupRules: PopupRules { didSet { defaults.set(try? JSONEncoder().encode(popupRules), forKey: "popupRules") } }
     /// 工具条在各个应用里弹了几次、点了几次。
@@ -169,7 +173,9 @@ final class AppSettings {
         // 0.1.0 里用户自己选过的上限照旧。
         maxItems = defaults.object(forKey: "maxItems") as? Int ?? 5000
         maxAgeDays = defaults.object(forKey: "maxAgeDays") as? Int ?? 365
-        excludedApps = defaults.stringArray(forKey: "excludedApps") ?? Self.defaultExcluded
+        excludedApps = defaults.stringArray(forKey: ShareSettings.excludedKey) ?? Self.defaultExcluded
+        sharesHistory = defaults.bool(forKey: ShareSettings.enabledKey)
+        shareBlockedApps = defaults.stringArray(forKey: ShareSettings.blockedKey) ?? []
         popupRules = defaults.data(forKey: "popupRules").flatMap { try? JSONDecoder().decode(PopupRules.self, from: $0) } ?? PopupRules()
         habits = defaults.data(forKey: "popupHabits").flatMap { try? JSONDecoder().decode(PopupHabits.self, from: $0) } ?? PopupHabits()
         shrinksWhenIgnored = defaults.object(forKey: "shrinksWhenIgnored") as? Bool ?? true

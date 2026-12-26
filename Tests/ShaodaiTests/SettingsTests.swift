@@ -52,6 +52,41 @@ import Testing
         make { #expect(AppSettings(defaults: $0, directory: $1).shortcuts == .standard) }
     }
 
+    /// 应用写的开关和名单，命令行要读得出来；没动过就是关着。
+    @Test func commandLineReadsTheSameSwitchAndLists() {
+        make { defaults, directory in
+            func read() -> ShareSettings { ShareSettings { defaults.object(forKey: $0) } }
+            let settings = AppSettings(defaults: defaults, directory: directory)
+            #expect(!settings.sharesHistory && settings.shareBlockedApps.isEmpty && !read().isEnabled)
+            settings.sharesHistory = true
+            settings.shareBlockedApps = ["com.example.workchat"]
+            settings.excludedApps = ["com.example.old"]
+            #expect(read() == ShareSettings(isEnabled: true, blockedApps: ["com.example.workchat", "com.example.old"]))
+            let again = AppSettings(defaults: defaults, directory: directory)
+            #expect(again.sharesHistory && again.shareBlockedApps == ["com.example.workchat"])
+            settings.sharesHistory = false
+            #expect(!read().isEnabled)
+        }
+        #expect(Bundle.main.bundleIdentifier != ShareSettings.domain, "测试不会写到真实设置里")
+    }
+
+    @Test func linkCommandPointsAtTheHelper() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("shaodai-link-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: home) }
+        let helper = home.appendingPathComponent("It's 捎带.app/Contents/Helpers/shaodai"), folder = home.appendingPathComponent(".local/bin")
+        for item in [helper.deletingLastPathComponent(), folder] { try FileManager.default.createDirectory(at: item, withIntermediateDirectories: true) }
+        try Data().write(to: helper)
+        #expect(CommandLink.existing(home: home, helper: helper) == nil)
+        // 真的用 shell 跑一遍拷贝出来的那句，只是换了用户目录。
+        let shell = Process()
+        shell.executableURL = URL(fileURLWithPath: "/bin/zsh")
+        shell.arguments = ["-fc", CommandLink.script(for: helper)]
+        shell.environment = ["HOME": home.path, "PATH": "/usr/bin:/bin"]
+        try shell.run()
+        shell.waitUntilExit()
+        #expect(shell.terminationStatus == 0 && CommandLink.existing(home: home, helper: helper)?.hasSuffix(".local/bin/shaodai") == true)
+    }
+
     @Test func withoutArchiveOldClipsExpireAfterTheRecentDays() {
         make { defaults, directory in
             let settings = AppSettings(defaults: defaults, directory: directory)

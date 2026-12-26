@@ -24,6 +24,8 @@ public struct RetentionPolicy: Equatable, Sendable {
 
 public struct StoreError: Error, CustomStringConvertible {
     public let description: String
+    /// 别的程序正占着，等一会儿再来就行。
+    var isBusy = false
 }
 
 /// 剪贴板历史。条目和它的数据在同一个库里，靠外键级联删除，不会留下没人认领的大文件。
@@ -92,6 +94,8 @@ public actor ClipStore {
         try db.execute("CREATE TABLE IF NOT EXISTS clip_handled(clip_id INTEGER PRIMARY KEY REFERENCES clip(id) ON DELETE CASCADE)")
         // 用过哪些动作。只记动作编号和时间，不记内容。
         try db.execute("CREATE TABLE IF NOT EXISTS activity(at REAL NOT NULL, action TEXT NOT NULL)")
+        // 这条内容曾经从哪些应用复制过，空的表示有一次没认出来。`clip.source` 只留最后一次，判断能不能给别的软件看时不够用。
+        try db.execute("CREATE TABLE IF NOT EXISTS clip_source(clip_id INTEGER NOT NULL REFERENCES clip(id) ON DELETE CASCADE, app TEXT NOT NULL, PRIMARY KEY(clip_id, app)) WITHOUT ROWID")
     }
 
     /// 重复内容不新增，只提到最前面，置顶状态保留。
@@ -100,6 +104,9 @@ public actor ClipStore {
         try db.transaction {
             let existing = try db.query("SELECT id FROM clip WHERE fingerprint=?", [.text(draft.fingerprint)]) { $0.int64(0) }.first
             if let id = existing {
+                // 先留下原来那个，再换成这次的。
+                try db.run("INSERT OR IGNORE INTO clip_source(clip_id,app) SELECT id,COALESCE(source,'') FROM clip WHERE id=?", [.int(id)])
+                try addSource(draft.sourceBundleID, to: id)
                 try db.run("UPDATE clip SET used_at=?, source=COALESCE(?, source) WHERE id=?",
                            [.real(date.timeIntervalSince1970), .optionalText(draft.sourceBundleID), .int(id)])
                 try restoreOriginal(of: id, from: draft)
@@ -113,8 +120,13 @@ public actor ClipStore {
                       draft.pixelSize.map { .int(Int64($0.height)) } ?? .null])
             let id = db.lastInsertID
             try insert(draft.representations, id: id)
+            try addSource(draft.sourceBundleID, to: id)
             return id
         }
+    }
+
+    private func addSource(_ app: String?, to id: Int64) throws {
+        try db.run("INSERT OR IGNORE INTO clip_source(clip_id,app) VALUES(?,?)", [.int(id), .text(app ?? "")])
     }
 
     private func insert(_ parts: [ClipRepresentation], id: Int64) throws {
@@ -348,14 +360,14 @@ final class Database {
     private var handle: OpaquePointer?
     private static let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
-    init(path: String, isReadOnly: Bool = false) throws {
+    init(path: String, isReadOnly: Bool = false, patience: Int32 = 2000) throws {
         let mode = isReadOnly ? SQLITE_OPEN_READONLY : SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE
         guard sqlite3_open_v2(path, &handle, mode | SQLITE_OPEN_FULLMUTEX, nil) == SQLITE_OK else {
             let message = handle.map { String(cString: sqlite3_errmsg($0)) } ?? "无法打开"
             sqlite3_close_v2(handle)
             throw StoreError(description: "历史库打不开：\(message)")
         }
-        sqlite3_busy_timeout(handle, 2000)
+        sqlite3_busy_timeout(handle, patience)
     }
 
     deinit { sqlite3_close_v2(handle) }
@@ -442,6 +454,6 @@ final class Database {
 
     /// 只带 SQL 语句本身，不带绑定的值，剪贴板内容不会进日志。
     private func failure(_ sql: String) -> StoreError {
-        StoreError(description: "历史库出错：\(String(cString: sqlite3_errmsg(handle)))（\(sql.prefix(60))）")
+        StoreError(description: "历史库出错：\(String(cString: sqlite3_errmsg(handle)))（\(sql.prefix(60))）", isBusy: [SQLITE_BUSY, SQLITE_LOCKED].contains(sqlite3_errcode(handle) & 0xFF))
     }
 }

@@ -200,6 +200,13 @@ enum PreviewRenderer {
         }
         for page in SettingsPage.allCases { shots.append(("settings-\(page)", window(page, settings), true)) }
         shots.append(("popup-page", AnyView(PopupPage(settings: settings).frame(width: SettingsView.size.width - 196, height: 1180).background(Look.page).tint(Look.accent)), true))
+        // 剪贴板那一页最下面的两块，窗口里要滚动才看得到。
+        for isOn in [true, false] {
+            let sharing = AppSettings(defaults: UserDefaults(suiteName: "shaodai-preview")!, directory: scratch.appendingPathComponent("sharing-\(isOn)"))
+            sharing.sharesHistory = isOn
+            sharing.shareBlockedApps = isOn ? ["com.apple.mail", "com.apple.MobileSMS"] : []
+            shots.append(("settings-share-\(isOn ? "on" : "off")", AnyView(VStack(alignment: .leading, spacing: 22) { ShareBlocks(settings: sharing) }.padding(28).frame(width: 640).background(Look.page)), true))
+        }
         shots.append(("settings-finder-off", window(.finder, settings, finder: false), true))
         shots.append(("settings-unauthorised", window(.general, settings, ready: false), true))
         let moving = AppSettings(defaults: UserDefaults(suiteName: "shaodai-preview")!, directory: scratch.appendingPathComponent("moving"))

@@ -14,6 +14,11 @@ BIN="$(swift build -c release --show-bin-path)"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN/Shaodai" "$APP/Contents/MacOS/Shaodai"
+# 命令行 shaodai。不能放进 MacOS：磁盘不分大小写，会和 Shaodai 撞名。
+mkdir -p "$APP/Contents/Helpers"
+cp "$BIN/ShaodaiCLI" "$APP/Contents/Helpers/shaodai"
+# 样例数据只能调试版认。正式包要是也认，别的程序就能绕过用户的开关和名单。
+if LC_ALL=C grep -aq -e SHAODAI_SAMPLE -e "又在备忘录里复制了一次" "$APP/Contents/Helpers/shaodai"; then echo "命令行里混进了调试开关" >&2; exit 1; fi
 cp App/AppIcon.icns "$APP/Contents/Resources/"
 cp -R App/Art App/Templates "$APP/Contents/Resources/"
 cp LICENSE THIRD_PARTY_NOTICES.md "$APP/Contents/Resources/"
@@ -28,7 +33,8 @@ cp App/Finder-Info.plist "$FINDER/Contents/Info.plist"
 # 强化运行时默认挡住日历、提醒事项和自动化，要在这里声明才会弹授权。
 OPTIONS=(--force --sign "$IDENTITY")
 [[ "$IDENTITY" == "-" ]] || OPTIONS+=(--options runtime --timestamp)
-# 从里往外签：外层的签名里记着扩展的签名。
+# 从里往外签：外层的签名里记着里面两个的签名。命令行不需要任何授权，所以不带授权文件。
+codesign "${OPTIONS[@]}" --identifier com.owen.shaodai.cli "$APP/Contents/Helpers/shaodai"
 codesign "${OPTIONS[@]}" --entitlements App/Finder.entitlements "$FINDER"
 codesign "${OPTIONS[@]}" --entitlements App/Shaodai.entitlements "$APP"
 codesign --verify --strict --deep "$APP"

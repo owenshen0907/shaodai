@@ -244,6 +244,19 @@ public enum ImageCodec {
         return vImageCreateCGImageFromBuffer(&small, &format, nil, nil, vImage_Flags(kvImageNoFlags), nil)?.takeRetainedValue()
     }
 
+    /// 导出成 PNG 或 JPG。本来就是这种格式的原样给，不重新压一遍；JPG 没有透明，透明的地方铺白。
+    static func exported(_ data: Data, as type: UTType) -> Data? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
+        if CGImageSourceGetType(source) as String? == type.identifier { return data }
+        guard type == .jpeg, !isOpaque(image) else { return encode(image, as: type, quality: 0.9) }
+        let space = CGColorSpace(name: CGColorSpace.sRGB)!, area = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+        guard let canvas = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+        canvas.setFillColor(CGColor(gray: 1, alpha: 1))
+        canvas.fill(area)
+        canvas.draw(image, in: area)
+        return canvas.makeImage().flatMap { encode($0, as: type, quality: 0.9) }
+    }
+
     /// 写进每点对应几个像素，贴到文档里才是屏幕上看到的大小。
     public static func png(_ image: CGImage, scale: Double) -> Data? {
         let output = NSMutableData()
