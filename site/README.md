@@ -8,7 +8,7 @@
 
 ## 放在哪
 
-`https://shaodai.waytoagi.si/`，2026-12-25 上线；改名前的 `https://shunshou.waytoagi.si/` 会转过来，两个域名用同一个 Worker。现在的版本是 `ab585795`（提交 0a732b7），上一版 `c420208d` 是改名前的 0.7.0 页面。域名在 Cloudflare，页面是独立的 Worker `shunshou-site`，配置在 `wrangler.jsonc`。安装包仍放阿里云 OSS，应用内升级也读那里，不受这个域名影响。
+`https://shaodai.waytoagi.si/`，2026-12-25 上线；改名前的 `https://shunshou.waytoagi.si/` 会转过来，两个域名用同一个 Worker。现在的版本是 `5f1dacf9`（提交 4dcc41e，2026-12-26 部署），上一版 `ab585795` 是 0.8.0 的页面。域名在 Cloudflare，页面是独立的 Worker `shunshou-site`，配置在 `wrangler.jsonc`。安装包仍放阿里云 OSS，应用内升级也读那里，不受这个域名影响。
 
 只有维护者能部署。先提交，再在 `site/` 里：
 
