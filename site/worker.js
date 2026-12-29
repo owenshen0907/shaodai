@@ -1,4 +1,4 @@
-// 只做一件事：把明文地址和改名前的旧网址转到现在的地址，免得下载链接在半路被改。其余都是静态文件。
+import { serve } from './release.mjs';
 const OLD_HOST = 'shunshou.waytoagi.si';
 const HOST = 'shaodai.waytoagi.si';
 
@@ -10,6 +10,6 @@ export default {
       if (url.hostname === OLD_HOST) url.hostname = HOST;
       return Response.redirect(url.href, 301);
     }
-    return env.ASSETS.fetch(request);
+    return serve(request, env.ASSETS, url.pathname);
   },
 };
