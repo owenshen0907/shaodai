@@ -1,14 +1,14 @@
 # 捎带下载页
 
-静态页，三个文件：`public/index.html`、`site.css`、`site.js`。没有构建步骤。`worker.js` 只把 http 和改名前的 `shunshou.waytoagi.si` 转到现在的 https 地址。
+页面文件包括`public/index.html`、`site.css`、`site.js`。没有构建步骤。`worker.js` 动态填入版本和下载资料，并把 http 和改名前的 `shunshou.waytoagi.si` 转到现在的 https 地址。
 
-- 本地看：`python3 -m http.server 3018 --bind 127.0.0.1 --directory site/public`
+- 本地看：`cd site && npx wrangler dev --local-protocol https`
 - 检查：`scripts/check_site.py`（间距刻度、引用的文件、版本和下载按钮），已接进 `scripts/check.sh`。
 - 图片是应用用示例数据出的预览图（`--render-previews`），不要换成真实截图。
 
 ## 放在哪
 
-`https://shaodai.waytoagi.si/`，2026-12-25 上线；改名前的 `https://shunshou.waytoagi.si/` 会转过来，两个域名用同一个 Worker。现在的版本是 `5f1dacf9`（提交 4dcc41e，2026-12-26 部署），上一版 `ab585795` 是 0.8.0 的页面。域名在 Cloudflare，页面是独立的 Worker `shunshou-site`，配置在 `wrangler.jsonc`。安装包仍放阿里云 OSS，应用内升级也读那里，不受这个域名影响。
+`https://shaodai.waytoagi.si/`，2026-12-25 上线；改名前的 `https://shunshou.waytoagi.si/` 会转过来，两个域名用同一个 Worker。域名在 Cloudflare，页面是独立的 Worker `shunshou-site`，配置在 `wrangler.jsonc`。安装包仍放阿里云 OSS，应用内升级也读那里，不受这个域名影响。
 
 只有维护者能部署。先提交，再在 `site/` 里：
 
@@ -18,9 +18,11 @@
 
 退回上一版：`npx wrangler deployments list` 找到版本，`npx wrangler rollback <版本>`；或者切到旧提交重新部署。整站下线要在 Cloudflare 后台移除这个 Worker 的域名。
 
-## 换版本
+## 公开版本与下载
 
-这一版写的是 0.8.1（构建 24），安装包已公开。新版本公证并公开后，先匿名下载，核对签名、公证、架构和 SHA-256，再改首屏和安装两处下载链接、大小、版本号、校验值和「有什么变化」。链接指向这个版本固定的安装包，不要指向 `latest.json`。还没公开时，把两处按钮换成 `<span class="download" data-pending>`，不给链接。
+应用仍由原发布流程签名、公证、核对并上传。公开包回读成功、更新 latest.json 后，官网无需二次提交或部署。Worker 每次读取固定来源的清单，两个下载按钮共用 /download。点击时重读清单并核对包长度，返回不可缓存的 307。不能确认最新版时提示重试，旧包继续保留。旧域名保留路径及参数跳转到捎带，更新说明来自公开清单。
+
+用 Wrangler 本地 HTTPS 预览动态页面。运行 python3 -I scripts/check_site.py 和 node site/check-release.mjs，部署后运行 node site/check-release.mjs --live 验收。仅官网代码变化时需要重新部署 Worker。发布授权、签名、公证与不可变包规则保持不变。
 
 ## 间距和布局
 

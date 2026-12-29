@@ -15,26 +15,19 @@ for name, value in re.findall(r"(?<![\w-])((?:margin|padding|scroll-margin)[\w-]
         problems.append(f"{name}: {value.strip()} 没有用间距刻度")
 
 for path in re.findall(r'(?:src|href)="(?!https?:|#|\./")([^"]+)"', html):
-    if not (root / path).is_file():
+    if path != "/download" and not (root / path).is_file():
         problems.append(f"找不到 {path}")
 
 for anchor in re.findall(r'href="#([^"]+)"', html):
     if f'id="{anchor}"' not in html:
         problems.append(f"页内链接 #{anchor} 没有落点")
 
-versions = set(re.findall(r"\b\d+\.\d+\.\d+\b", re.sub(r"<svg.*?</svg>", "", html, flags=re.S)))
-if len(versions) != 1:
-    problems.append(f"页面上出现了几个版本：{sorted(versions)}")
-
-pending = html.count("data-pending")
-links = re.findall(r'<a class="download" href="([^"]+)"', html)
-if pending and links or pending + len(links) != 2:
-    problems.append("首屏和安装两处下载按钮状态不一致")
-for link in links:
-    if not re.fullmatch(r"https://[^\"]+/Shaodai-(\d+\.\d+\.\d+)-\d+\.dmg", link) or not versions & set(re.findall(r"\d+\.\d+\.\d+", link)):
-        problems.append(f"下载链接要指向这个版本固定的安装包：{link}")
-if links and (len(set(links)) != 1 or not re.search(r"\b[0-9a-f]{64}\b", html)):
-    problems.append("开放下载时，两处链接要相同，并写出安装包的 SHA-256")
+# 版本数据随公开清单更新，模板不得固化包地址、摘要或版本。
+plain = re.sub(r"<svg.*?</svg>", "", html, flags=re.S)
+if re.search(r"\b\d+\.\d+\.\d+\b|[a-f0-9]{64}|\.dmg", plain):
+    problems.append("模板仍包含固定发布数据")
+if html.count('href="/download"') != 2 or not all('data-' + key in html for key in ('version', 'size', 'sha256', 'system')):
+    problems.append("需要两个最新版下载入口以及动态版本、大小、系统和校验值")
 
 print("\n".join(problems) or "下载页检查通过")
 sys.exit(bool(problems))
