@@ -25,18 +25,18 @@ struct PromptCardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(title).font(.system(size: 13, weight: .semibold))
+            Text(title).font(.system(size: 13, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 12) {
             switch model.kind {
             case .event, .reminder: draftFields
             case .confirm(let action):
                 Text(model.text).font(.system(size: 13)).lineLimit(5).frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(10).background(.primary.opacity(0.06), in: .rect(cornerRadius: 8))
-                Text(ActionRunner.destination(action)).font(.callout).foregroundStyle(.secondary)
+                Text(ActionRunner.destination(action)).font(.callout).foregroundStyle(Desk.fadedInk)
             case .secret:
                 TextField("名称", text: $model.draft.title, prompt: Text("起个名字，例如 公司测试环境")).textFieldStyle(.roundedBorder)
-                Text(SecretDetector.masked(model.text)).font(.system(size: 12, design: .monospaced)).foregroundStyle(.secondary)
+                Text(SecretDetector.masked(model.text)).font(.system(size: 12, design: .monospaced)).foregroundStyle(Desk.fadedInk)
                 Text("只存在这台 Mac 的钥匙串里，历史里的那条会一起删掉。以后在剪贴板的「钥匙串」里取，要验证是你本人。")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.callout).foregroundStyle(Desk.fadedInk).fixedSize(horizontal: false, vertical: true)
             }
             if let problem = model.problem {
                 HStack {
@@ -44,16 +44,17 @@ struct PromptCardView: View {
                     if let pane = model.settingsPane { Button("打开系统设置") { openSettings(pane) }.controlSize(.small) }
                 }
             }
-            HStack {
+            }.padding(14).frame(maxWidth: .infinity, alignment: .leading).modifier(PaperSurface())
+            HStack(spacing: 8) {
                 Spacer()
-                Button("取消", action: close).keyboardShortcut(.cancelAction)
-                Button(confirmTitle, action: submit).keyboardShortcut(.defaultAction)
+                Button("取消", action: close).buttonStyle(PanelButton()).keyboardShortcut(.cancelAction)
+                Button(confirmTitle, action: submit).buttonStyle(PanelButton(isPrimary: true)).keyboardShortcut(.defaultAction)
                     .disabled(model.working || (needsTitle && model.draft.title.trimmingCharacters(in: .whitespaces).isEmpty))
             }
         }
         .padding(16)
         .frame(width: 340)
-        .modifier(PanelSurface(radius: 12))
+        .modifier(DeskSurface(radius: 16))
     }
 
     private var needsTitle: Bool { if case .confirm = model.kind { false } else { true } }

@@ -8,10 +8,9 @@ extension Look {
     private static func adaptive(_ light: NSColor, _ dark: NSColor) -> Color {
         Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light })
     }
-    /// 页面、侧栏、卡片三层底色，带一点图标的墨绿，不是纯灰。
-    static let page = adaptive(NSColor(srgbRed: 0.965, green: 0.969, blue: 0.963, alpha: 1), NSColor(srgbRed: 0.106, green: 0.129, blue: 0.122, alpha: 1))
-    static let sidebar = adaptive(NSColor(srgbRed: 0.918, green: 0.929, blue: 0.918, alpha: 1), NSColor(srgbRed: 0.078, green: 0.098, blue: 0.09, alpha: 1))
-    static let surface = adaptive(.white, NSColor(srgbRed: 0.149, green: 0.18, blue: 0.169, alpha: 1))
+    /// 页面和纸的底色。侧栏是 `Desk` 的墨绿板。
+    static let page = adaptive(NSColor(srgbRed: 0.918, green: 0.898, blue: 0.851, alpha: 1), NSColor(srgbRed: 0.106, green: 0.129, blue: 0.122, alpha: 1))
+    static let surface = adaptive(NSColor(srgbRed: 0.992, green: 0.976, blue: 0.937, alpha: 1), NSColor(srgbRed: 0.149, green: 0.18, blue: 0.169, alpha: 1))
     static let board = Color(nsColor: Palette.board)
     /// 出错、删除用的红字。系统红在浅底上太淡，小字看不清。
     static let danger = adaptive(NSColor(srgbRed: 0.75, green: 0.11, blue: 0.09, alpha: 1), NSColor(srgbRed: 1, green: 0.5, blue: 0.45, alpha: 1))
@@ -80,7 +79,7 @@ struct Block<Accessory: View, Content: View>: View {
                 }.frame(minHeight: 22)
             }
             VStack(spacing: 0) { content }.frame(maxWidth: .infinity)
-                .background(Look.surface, in: .rect(cornerRadius: 12)).overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.07)) }
+                .modifier(Sheet())
             if let note { Text(note).font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
         }
     }
@@ -88,6 +87,14 @@ struct Block<Accessory: View, Content: View>: View {
 
 extension Block where Accessory == EmptyView {
     init(_ title: String? = nil, note: String? = nil, @ViewBuilder content: () -> Content) { self.init(title: title, note: note, accessory: { EmptyView() }, content: content) }
+}
+
+/// 设置里的一张纸。这里要长时间看字，跟着系统的深浅色走。
+struct Sheet: ViewModifier {
+    func body(content: Content) -> some View {
+        content.background { RoundedRectangle(cornerRadius: 9).fill(Look.surface).shadow(color: .black.opacity(0.2), radius: 2.5, y: 1.5) }
+            .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(LinearGradient(colors: [.white.opacity(0.5), .white.opacity(0.05)], startPoint: .top, endPoint: .bottom), lineWidth: 1).opacity(0.4).allowsHitTesting(false) }
+    }
 }
 
 /// 卡片里两行之间的线，左边和文字对齐。
@@ -141,7 +148,7 @@ struct Switch: View {
     let title: String
     @Binding var isOn: Bool
     init(_ title: String, isOn: Binding<Bool>) { self.title = title; _isOn = isOn }
-    var body: some View { Toggle(title, isOn: $isOn).labelsHidden().toggleStyle(.switch).controlSize(.small).tint(Look.accent) }
+    var body: some View { Toggle(title, isOn: $isOn).labelsHidden().toggleStyle(RockerStyle()) }
 }
 
 /// 卡片里几个互斥的选项，每个都能带一句说明。
@@ -191,7 +198,7 @@ struct ShortcutLink: View {
 /// 墨绿的底板。深色外观下和页面颜色接近，靠一圈细边分开。
 struct BoardSurface: ViewModifier {
     let radius: CGFloat
-    func body(content: Content) -> some View { content.background(Look.board, in: .rect(cornerRadius: radius)).overlay { RoundedRectangle(cornerRadius: radius).strokeBorder(.white.opacity(0.1)).allowsHitTesting(false) } }
+    func body(content: Content) -> some View { content.background(LinearGradient(colors: [Desk.boardTop, Desk.boardBottom], startPoint: .top, endPoint: .bottom), in: .rect(cornerRadius: radius)).overlay { RoundedRectangle(cornerRadius: radius).strokeBorder(.white.opacity(0.1)).allowsHitTesting(false) } }
 }
 
 // MARK: 页首的示意

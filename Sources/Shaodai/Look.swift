@@ -8,34 +8,13 @@ enum Look {
     static let onAccent = Color(nsColor: Palette.onAccent)
     /// 选中的一行或一张卡片。底色淡，文字颜色不用跟着翻。
     static let selected = accent.opacity(0.26)
-    static let card = Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor(white: 1, alpha: 0.075) : NSColor(white: 1, alpha: 0.86) })
     static let hairline = Color.primary.opacity(0.1)
 }
 
 /// 面板右上角的关闭按钮。Esc、⌘W、点别处也能关，但不能指望用户知道。
 struct CloseButton: View {
     let action: () -> Void
-    @State private var isHovering = false
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(isHovering ? Color.white : .primary.opacity(0.75))
-                .frame(width: 26, height: 26).background(isHovering ? Color.red.opacity(0.85) : .primary.opacity(0.12), in: .circle).contentShape(.circle)
-        }
-        .buttonStyle(.plain).onHover { isHovering = $0 }.help("关闭（Esc）").accessibilityLabel("关闭")
-    }
-}
-
-/// 圆形的小图标按钮，和关闭按钮一样大。
-struct RoundButton: View {
-    let symbol: String
-    let help: String
-    let action: () -> Void
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 11, weight: .semibold)).foregroundStyle(.primary.opacity(0.75))
-                .frame(width: 26, height: 26).background(.primary.opacity(0.07), in: .circle).contentShape(.circle)
-        }.buttonStyle(.plain).help(help).accessibilityLabel(help)
-    }
+    var body: some View { EngravedButton(symbol: "xmark", help: "关闭（Esc）", action: action) }
 }
 
 /// 一排互斥的选项。分类、范围、日期都用它。
@@ -52,7 +31,7 @@ struct SegmentBar<Value: Hashable>: View {
                 }.buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
             }
         }
-        .padding(2).background(.primary.opacity(0.07), in: .capsule).fixedSize()
+        .padding(2).modifier(Sunken(radius: 13)).fixedSize()
     }
 }
 
@@ -72,21 +51,22 @@ struct SearchField: View {
             TextField(prompt, text: $text).textFieldStyle(.plain).font(.system(size: 14)).focused(focus)
             if !text.isEmpty { Button { text = "" } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.plain).foregroundStyle(.secondary).help("清空搜索词") }
         }
-        .padding(.horizontal, 10).frame(height: 30).background(.primary.opacity(0.06), in: .rect(cornerRadius: 9))
+        .padding(.horizontal, 10).frame(height: 30).modifier(Sunken(radius: 9))
     }
 }
 
-/// 面板里的按钮。主要动作用图标上那颗球的颜色，配深色字才看得清。
+/// 面板里的按钮，都是有厚度的键。主要动作用图标上那颗球的颜色，配深色字才看得清。
 struct PanelButton: ButtonStyle {
     var isPrimary = false
     var isSmall = false
-    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.colorScheme) private var scheme
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.system(size: isSmall ? 11.5 : 13, weight: isPrimary ? .semibold : .regular)).lineLimit(1)
-            .foregroundStyle(isPrimary ? Look.onAccent : configuration.role == .destructive ? Look.danger : .primary)
-            .padding(.horizontal, isSmall ? 8 : 12).frame(height: isSmall ? 22 : 28)
-            .background(isPrimary ? Look.accent : .primary.opacity(0.08), in: .rect(cornerRadius: isSmall ? 6 : 8))
-            .opacity(isEnabled ? configuration.isPressed ? 0.7 : 1 : 0.4).contentShape(.rect)
+        let depth: CGFloat = isSmall ? 2 : 3
+        KeyStyle(tone: isPrimary ? .orange : scheme == .dark ? .dark : .cream, radius: isSmall ? 6 : 8, depth: depth).cap(isPressed: configuration.isPressed) {
+            configuration.label.font(.system(size: isSmall ? 11.5 : 13, weight: isPrimary ? .semibold : .medium)).lineLimit(1)
+                .foregroundStyle(isPrimary ? Look.onAccent : configuration.role == .destructive ? Look.danger : scheme == .dark ? Desk.chalk : Desk.ink)
+                .padding(.horizontal, isSmall ? 8 : 12).frame(height: (isSmall ? 22 : 29) - depth)
+        }
     }
 }
 
@@ -164,7 +144,7 @@ struct ClipFace: View {
                     Image(systemName: "link").font(.system(size: 11, weight: .semibold)).foregroundStyle(Look.accent)
                     Text(host).font(.system(size: 14, weight: .semibold)).lineLimit(1)
                 }
-                Text(item.title).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(max(1, lines - 2)).truncationMode(.tail)
+                Text(item.title).font(.system(size: 12)).foregroundStyle(Desk.fadedInk).lineLimit(max(1, lines - 2)).truncationMode(.tail)
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         case .text:
             if let color = Self.color(item.title) {

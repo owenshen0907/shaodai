@@ -39,7 +39,8 @@
 - 日历只有“仅添加”权限，写进去就删不掉。撤销只能做在写入之前。
 - 系统识别日期时会丢掉「明年」、把「下下周三」认成下周三。不问就写进日历之前，要先过 `EventDraft.isClear`。
 - 自己模拟功能键、方向键要用 `KeyCombo.flags`，少了 Fn 标记系统不认。
-- 面板的颜色、按钮、筛选、空状态统一用 `Look.swift`，不要各写一份。
+- 面板的颜色、按钮、筛选、空状态统一用 `Look.swift`，不要各写一份；拟物的板、纸、键、槽、开关用 `Desk.swift`：内容在纸上，操作在板上，一块板只有一个橙色的键，不常用的收进「更多…」。
+- 打开普通窗口用 `Front.show`。只调 `NSApp.activate()` 时系统可能不理，窗口会开在别的应用后面。
 - 工程里的 `GridLayout` 和 SwiftUI 的同名，界面文件里要写 `ShaodaiCore.GridLayout`。
 - 岗位模板只引用动作编号。改动作编号会让用户的布局、快捷键失效。
 - `InputTap` 的回调跑在独立线程，会拖慢整个系统的输入，里面不能做耗时的事。
@@ -72,6 +73,7 @@
 - 验在线升级：打包后跑 `scripts/update_drill.sh`，在本机起更新源真的升级一次，约 20 秒。改 `Updater.swift`、`UpdateFeed.swift` 或打包脚本后必跑。
 - 验快捷键：同一个程序加 `--check-shortcuts`，真的发按键，要有授权。改 `HotKeyCenter`、`InputTap`、`ShortcutProbe` 后必跑。
 - 验截图：同一个程序加 `--check-capture`，真的取一次屏幕、盖一次遮罩，两秒内收起，画面不留。要有录屏授权，从终端运行借的是终端的。改 `Capture*.swift` 后必跑。
+- 验窗口在最前：同一个程序加 `--check-front`，开一个空窗口看排第几，不到一秒收起。跑的时候要有别的应用在前面。
 - 验右键菜单：`dist/捎带.app/Contents/MacOS/Shaodai --check-finder`，在扩展自己的沙盒里问一次菜单。改 `FinderMenu*.swift`、`Sources/ShaodaiFinder/` 或两份 `App/Finder*` 后必跑。
 - 验命令行：`scripts/cli_drill.sh`，用编的历史把每个命令真跑一遍，约 10 秒；加 `--show` 看输出。改 `Share*.swift`、`SensitiveText.swift`、`ClipStore.swift` 或 `Sources/ShaodaiCLI/` 后必跑。
 - 验翻译：同一个程序加 `--check-translation`，列出语言包装了没有，装了的真的弹卡片翻一句自带的例句。改 `SystemTranslation.swift`、`ResultCard.swift` 后必跑；不替用户下载语言包。

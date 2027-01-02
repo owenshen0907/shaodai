@@ -142,15 +142,12 @@ struct HistoryView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                SearchField(text: $model.query, prompt: model.shelf == .secrets ? "搜索名称" : "搜索近期和存档", focus: $searching)
+                SegmentBar(options: [(.recent, "近期"), (.archive, "存档"), (.secrets, "钥匙串")], selection: $model.shelf)
+                SearchField(text: $model.query, prompt: model.shelf == .secrets ? "搜索名称" : "搜索", focus: $searching)
+                // 位置一直留着，换到钥匙串时搜索框不会忽然变宽。
+                FilterBar(filter: $model.filter).opacity(model.shelf == .secrets ? 0 : 1).disabled(model.shelf == .secrets).accessibilityHidden(model.shelf == .secrets)
                 CloseButton(action: actions.close)
-            }.padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 8)
-            HStack(spacing: 10) {
-                SegmentBar(options: [(.recent, "近期"), (.archive, model.archivedCount > 0 ? "存档 \(model.archivedCount)" : "存档"), (.secrets, "钥匙串")], selection: $model.shelf)
-                Spacer()
-                if model.shelf != .secrets { FilterBar(filter: $model.filter) }
-            }.padding(.horizontal, 14).padding(.bottom, 10)
-            Divider()
+            }.padding(.horizontal, 14).padding(.top, 13).padding(.bottom, 11)
             if let error = model.error {
                 ContentUnavailableView("历史读取失败", systemImage: "exclamationmark.triangle", description: Text(error))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -160,23 +157,17 @@ struct HistoryView: View {
                 empty
             } else {
                 HStack(spacing: 0) {
-                    list.frame(width: 306)
-                    Divider()
-                    preview
+                    list.frame(width: 300)
+                    preview.padding(.trailing, 14)
                 }
             }
-            Divider()
-            HStack(spacing: 12) {
-                if model.shelf == .secrets { KeyHint("↩", "验证后粘贴") } else {
-                    KeyHint("↩", "粘贴"); KeyHint("⇧↩", "纯文字粘贴"); KeyHint("⌘1–9", "快速粘贴"); KeyHint("⌘P", "置顶"); KeyHint("⌘⌫", "删除")
-                }
-                KeyHint("esc", "关闭")
+            HStack(spacing: 14) {
+                if model.shelf == .secrets { if !model.secrets.isEmpty { KeyHint("↩", "验证后粘贴") } } else if !model.items.isEmpty { KeyHint("↩", "粘贴"); KeyHint("⇧↩", "只贴文字"); KeyHint("⌘1–9", "直接贴第几条") }
                 Spacer()
-                Text(model.shelf == .secrets ? "\(model.secrets.count) 条" : "\(model.items.count) 条").font(.system(size: 11)).foregroundStyle(.secondary)
-            }.padding(.horizontal, 14).frame(height: 32)
+            }.padding(.horizontal, 16).frame(height: 30).padding(.vertical, 5)
         }
         .frame(width: Self.size.width, height: Self.size.height)
-        .modifier(PanelSurface(radius: 16))
+        .modifier(DeskSurface(radius: 18))
         .onAppear { searching = true }
     }
 
@@ -203,7 +194,7 @@ struct HistoryView: View {
                             Button { actions.deleteSecret(entry.name) } label: { Image(systemName: "trash") }.buttonStyle(PanelButton(isSmall: true)).help("从钥匙串删除")
                         }
                         .padding(.horizontal, 12).frame(height: 42)
-                        .background(entry.name == model.secretSelection ? Look.selected : .clear, in: .rect(cornerRadius: 9)).contentShape(.rect)
+                        .modifier(Lifted(isOn: entry.name == model.secretSelection)).contentShape(.rect)
                         .onTapGesture { model.secretSelection = entry.name }
                     }
                 }.padding(8)
@@ -247,6 +238,7 @@ struct HistoryView: View {
     @ViewBuilder private var preview: some View {
         if let item = model.selected {
             VStack(spacing: 0) {
+                VStack(spacing: 0) {
                 Group {
                     if item.kind == .image {
                         if let image = model.previewImage {
@@ -270,21 +262,18 @@ struct HistoryView: View {
                                 .frame(maxWidth: .infinity, alignment: .leading).padding(18)
                         }
                     }
-                }.frame(maxWidth: .infinity, maxHeight: .infinity)
-                Text(details(item)).font(.system(size: 11)).foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.bottom, 10)
-                Divider()
+                }.frame(maxWidth: .infinity, maxHeight: .infinity).padding(.top, 12)
+                Text(details(item)).font(.system(size: 11)).foregroundStyle(Desk.fadedInk).lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).padding(.vertical, 10)
+                }.modifier(PaperSurface()).overlay(alignment: .top) { PaperClip().offset(y: -6) }.padding(.top, 10)
                 HStack(spacing: 8) {
                     Button("粘贴") { actions.paste(item, false) }.buttonStyle(PanelButton(isPrimary: true))
                     Button("复制") { actions.copy(item) }.buttonStyle(PanelButton())
                     if item.kind == .image { Button("识别文字") { actions.recognise(item) }.buttonStyle(PanelButton()) }
                     if SecretDetector.name(for: model.previewText) != nil { Button("存进钥匙串…") { actions.keep(item) }.buttonStyle(PanelButton()) }
-                    HistorySendMenu(item: item, actions: actions)
                     Spacer()
-                    RoundButton(symbol: item.pinned ? "pin.slash" : "pin", help: item.pinned ? "取消置顶" : "置顶") { actions.togglePin(item) }
-                    RoundButton(symbol: "trash", help: "删除") { actions.delete(item) }
-                }
-                .padding(.horizontal, 14).frame(height: 48)
+                    HistoryMoreMenu(item: item, actions: actions)
+                }.padding(.top, 12)
             }.frame(maxWidth: .infinity)
         } else { Color.clear }
     }
@@ -299,23 +288,24 @@ struct HistoryView: View {
     }
 }
 
-/// 「建成…」是写进系统自带的应用，「发到…」是其余动作，按用途分层。
-struct HistorySendMenu: View {
+/// 不常用的都收在这里：「建成…」是写进系统自带的应用，「发到…」是其余动作，最后是置顶和删除。
+struct HistoryMoreMenu: View {
     let item: ClipItem
     let actions: HistoryActions
     var body: some View {
         let shelves = actions.available().map { ($0.title, $0.actions.filter { $0.accepts(item.kind) }) }.filter { !$0.1.isEmpty }
         let native = shelves.flatMap(\.1).filter(\.kind.createsNatively), rest = shelves.map { ($0.0, $0.1.filter { !$0.kind.createsNatively }) }.filter { !$0.1.isEmpty }
-        if !native.isEmpty { menu("建成…") { buttons(native) } }
-        if !rest.isEmpty { menu("发到…") { ForEach(rest, id: \.0) { title, usable in Menu(title) { buttons(usable) } } } }
+        Menu("更多…") {
+            if !native.isEmpty { Menu("建成…") { buttons(native) } }
+            if !rest.isEmpty { Menu("发到…") { ForEach(rest, id: \.0) { title, usable in Menu(title) { buttons(usable) } } } }
+            Divider()
+            Button(item.pinned ? "取消置顶（⌘P）" : "置顶（⌘P）", systemImage: "pin") { actions.togglePin(item) }
+            Button("删除（⌘⌫）", systemImage: "trash", role: .destructive) { actions.delete(item) }
+        }.menuStyle(.button).buttonStyle(PanelButton()).menuIndicator(.hidden).fixedSize()
     }
 
     private func buttons(_ list: [ActionItem]) -> some View {
         ForEach(list) { action in Button(action.title, systemImage: action.symbol) { actions.run(action, item) } }
-    }
-
-    private func menu(_ title: String, @ViewBuilder content: () -> some View) -> some View {
-        Menu(title, content: content).menuStyle(.button).buttonStyle(PanelButton()).fixedSize()
     }
 }
 
@@ -346,7 +336,7 @@ struct HistoryRow: View {
             else if index < 9 { Text((showsCommand ? "⌘" : "") + "\(index + 1)").font(.system(size: 11)).opacity(0.55) }
         }
         .padding(.horizontal, 9).frame(height: height)
-        .background(selected ? Look.selected : .clear, in: .rect(cornerRadius: 9))
+        .modifier(Lifted(isOn: selected))
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -354,6 +344,15 @@ struct HistoryRow: View {
 
     private var symbol: String {
         switch item.kind { case .text: "text.alignleft"; case .link: "link"; case .image: "photo"; case .file: "doc" }
+    }
+}
+
+/// 选中的那条像一张纸被抽出来，别的留在板上。
+struct Lifted: ViewModifier {
+    let isOn: Bool
+    func body(content: Content) -> some View {
+        content.foregroundStyle(isOn ? Desk.ink : Desk.chalk).environment(\.colorScheme, isOn ? .light : .dark)
+            .background { if isOn { RoundedRectangle(cornerRadius: 6).fill(Desk.paper).shadow(color: .black.opacity(0.45), radius: 3, y: 2) } }
     }
 }
 

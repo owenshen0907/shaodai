@@ -184,18 +184,20 @@ struct SettingsView: View {
         }
         // 左上角是窗口的三个按钮。
         .padding(.top, 50).padding(.horizontal, 10).padding(.bottom, 14).frame(width: 196).frame(maxHeight: .infinity)
-        .background(Look.sidebar).overlay(alignment: .trailing) { Rectangle().fill(.primary.opacity(0.08)).frame(width: 1) }
+        .background(LinearGradient(colors: [Desk.boardTop, Desk.boardBottom], startPoint: .top, endPoint: .bottom))
+        .overlay(alignment: .trailing) { LinearGradient(colors: [.clear, .black.opacity(0.3)], startPoint: .leading, endPoint: .trailing).frame(width: 5).allowsHitTesting(false) }
+        .foregroundStyle(Desk.chalk).environment(\.colorScheme, .dark)
     }
 
     private func item(_ target: SettingsPage) -> some View {
         let isOn = page == target
         return Button { page = target } label: {
             HStack(spacing: 9) {
-                Image(systemName: target.symbol).font(.system(size: 13, weight: .medium)).frame(width: 20).foregroundStyle(isOn ? .primary : .secondary)
+                Image(systemName: target.symbol).font(.system(size: 13, weight: .medium)).frame(width: 20).opacity(isOn ? 1 : 0.7)
                 Text(target.title).font(.system(size: 13, weight: isOn ? .semibold : .regular))
                 Spacer(minLength: 4)
                 badge(target)
-            }.padding(.horizontal, 9).frame(height: 32).background(isOn ? Look.selected : .clear, in: .rect(cornerRadius: 8)).contentShape(.rect)
+            }.padding(.horizontal, 9).frame(height: 32).modifier(Lifted(isOn: isOn)).contentShape(.rect)
         }.buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
