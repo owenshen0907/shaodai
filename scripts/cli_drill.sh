@@ -45,6 +45,13 @@ def run(*args, code=0, error=None):
         print(json.dumps(shorten(data), ensure_ascii=False, indent=2) + "\n")
     return data
 
+# 历史加密存在盘上：库文件里不该找得到任何一条的原文，也找不到是从哪个应用复制的。
+stored = [name for name in os.listdir(library) if name.startswith("clips.")]
+assert "clips.sqlite" in stored
+for name in stored:
+    raw = open(os.path.join(library, name), "rb").read()
+    for word in FORBIDDEN + ["评审", "会议纪要", "com.apple"]: assert word.encode() not in raw, (name, "库文件里有明文", word)
+
 before, begun = digest(), time.time()
 status = run("status", "--json")
 assert (status["sharing"], status["count"], status["withheld"]) == (True, 7, 7)
@@ -85,6 +92,20 @@ run("clips", "list", "--json", code=3, error="off")
 run("clips", "show", str(ids["text"][0]), "--json", code=3, error="off")
 run("clips", "image", str(ids["image"][0]), "--out", os.path.join(work, "y.png"), code=3, error="off")
 assert not os.path.exists(os.path.join(work, "x.png")) and not os.path.exists(os.path.join(work, "y.png"))
+
+# 开关被别的程序改成开着，但没有给命令的那份密钥：一条都读不出来。
+values["sharesHistory"] = True
+plistlib.dump(values, open(settings, "wb"))
+key = os.path.join(library, "sample.key")
+os.rename(key, os.path.join(work, "sample.key"))
+run("status", "--json", code=8, error="unavailable")
+run("clips", "list", "--json", code=8, error="unavailable")
+run("clips", "show", str(ids["text"][0]), "--json", code=8, error="unavailable")
+run("clips", "image", str(ids["image"][0]), "--out", os.path.join(work, "z.png"), code=8, error="unavailable")
+assert not os.path.exists(os.path.join(work, "z.png")) and not os.path.exists(key), "没有密钥时不该自己建一把"
+os.rename(os.path.join(work, "sample.key"), key)
+assert len(run("clips", "list", "--json")["clips"]) == 7
+
 assert digest() == before, "历史库被改了"
-print(f"命令行演练通过：{len(hidden)} 条不该给的都没给出去，历史库一个字节没变，没有联网，也没有往别处写，{time.time() - begun:.1f} 秒")
+print(f"命令行演练通过：{len(hidden)} 条不该给的都没给出去，库文件里没有明文，没有密钥时读不出来，历史库一个字节没变，没有联网，也没有往别处写，{time.time() - begun:.1f} 秒")
 PY

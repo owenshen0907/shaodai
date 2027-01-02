@@ -125,9 +125,13 @@ struct ClipboardPage: View {
     let usage: () async -> HistoryUsage
     let clear: () async -> Void
     let expiredCount: (RetentionPolicy) async -> Int
+    var trouble: HistoryTrouble?
+    var retry: () -> Void = {}
+    var startOver: () -> Void = {}
     let editShortcut: () -> Void
     @State var current = HistoryUsage()
     @State private var confirming = false
+    @State private var startingOver = false
     /// 会删东西的改动先问一句。
     @State private var pending: (count: Int, apply: () -> Void)?
 
@@ -139,6 +143,14 @@ struct ClipboardPage: View {
                 Block {
                     Row("历史已暂停", detail: "系统现在不允许「捎带」直接读剪贴板。请在「系统设置 → 隐私与安全性 → 从其他App粘贴」里，把「捎带」设为始终允许。", symbol: "pause.circle") {
                         Button("去允许") { ClipboardAccess.openSettings() }.buttonStyle(PanelButton(isPrimary: true))
+                    }
+                }
+            }
+            if let trouble {
+                Block {
+                    Row("历史现在读不了", detail: trouble.message, symbol: "lock.trianglebadge.exclamationmark") {
+                        Button("再试一次") { retry() }.buttonStyle(PanelButton(isPrimary: !trouble.keyIsGone))
+                        if trouble.keyIsGone { Button("重新开始…") { startingOver = true }.buttonStyle(PanelButton()) }
                     }
                 }
             }
@@ -173,8 +185,14 @@ struct ClipboardPage: View {
                 }
             }
             Block("占用") {
-                Row("现在 \(current.count) 条，占 \(Self.size(current.bytes))" + (current.saved > 1_000_000 ? "，缩影省下 \(Self.size(current.saved))" : ""), detail: "只存在这台电脑上，没有加密。密码管理器标为保密的内容不会记录。") {
+                Row("现在 \(current.count) 条，占 \(Self.size(current.bytes))" + (current.saved > 1_000_000 ? "，缩影省下 \(Self.size(current.saved))" : ""), detail: "历史加密存在本机，密钥在钥匙串里。密码管理器标为保密的内容不会记录。") {
                     Button("清空…", role: .destructive) { confirming = true }.buttonStyle(PanelButton())
+                }
+                if let old = Self.oldHistory {
+                    Line()
+                    Row("「顺手」留下的旧历史没有加密", detail: "改名前的那一份还在 \((old.path as NSString).abbreviatingWithTildeInPath)，搬家时特意原样留着。新的用着没问题，就可以自己把这个文件夹删掉。") {
+                        Button("在访达里显示") { NSWorkspace.shared.activateFileViewerSelecting([old]) }.buttonStyle(PanelButton(isSmall: true))
+                    }
                 }
             }
             ShareBlocks(settings: settings)
@@ -183,12 +201,22 @@ struct ClipboardPage: View {
         .confirmationDialog("清空剪贴板历史？", isPresented: $confirming) {
             Button("清空", role: .destructive) { Task { await clear(); current = await usage() } }
         } message: { Text("近期和存档都会删除，置顶的保留。删除后无法恢复。") }
+        .confirmationDialog("重新开始记历史？", isPresented: $startingOver) {
+            Button("重新开始") { startOver() }
+        } message: { Text("现在这份历史没有密钥，解不开。它会改个名字原样留在磁盘上，不会删除；之后复制的内容记进一份新的历史。") }
         .confirmationDialog("会删掉 \(pending?.count ?? 0) 条旧记录", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } })) {
             Button("删掉并更改", role: .destructive) { pending?.apply(); refresh() }
         } message: { Text("它们超出了新的范围，删除后无法恢复。置顶的会保留。") }
     }
 
     private static func size(_ bytes: Int) -> String { bytes.formatted(.byteCount(style: .file, spellsOutZero: false)) }
+
+    /// 还叫「顺手」时的数据目录。搬家只复制、不删旧的，那一份历史是明文。出预览图时不看这台电脑上有没有。
+    private static var oldHistory: URL? {
+        let old = AppSettings.supportDirectory.deletingLastPathComponent().appendingPathComponent(Relocation.oldFolder, isDirectory: true)
+        return !Keychain.isPreview && FileManager.default.fileExists(atPath: old.appendingPathComponent(ClipStore.fileName).path) ? old : nil
+    }
+
     private var itemLimits: [Int] { Array(Set([500, 2000, 5000, 20000, settings.maxItems])).sorted() }
 
     private func refresh() {

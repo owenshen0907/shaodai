@@ -4,7 +4,7 @@ import Foundation
 import Testing
 @testable import ShaodaiCore
 
-/// 命令行 shaodai。历史和设置都是编的，放在临时目录里。
+/// 命令行 shaodai。历史、设置和密钥都是编的，放在临时目录里，不碰钥匙串。
 @Suite struct ShareCommandTests {
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent("shaodai-cli-\(UUID().uuidString)")
     private let base = Date(timeIntervalSince1970: 1_798_000_000)
@@ -22,9 +22,9 @@ import Testing
         var clip: [String: Any] { json["clip"] as? [String: Any] ?? [:] }
     }
 
-    private func run(_ arguments: String..., on: Bool = true, blocked: Set<String> = ["com.example.workchat"], patience: Int32 = 2000) -> Result { run(arguments, on: on, blocked: blocked, patience: patience) }
-    private func run(_ arguments: [String], on: Bool = true, blocked: Set<String> = ["com.example.workchat"], patience: Int32 = 2000) -> Result {
-        let output = ShareCommand.run(arguments, host: .init(settings: .init(isEnabled: on, blockedApps: blocked), directory: directory, appVersion: "9.9.9", timeZone: TimeZone(identifier: "Asia/Tokyo")!, patience: patience))
+    private func run(_ arguments: String..., on: Bool = true, blocked: Set<String> = ["com.example.workchat"], patience: Int32 = 2000, keys: HistoryKeySource? = nil) -> Result { run(arguments, on: on, blocked: blocked, patience: patience, keys: keys) }
+    private func run(_ arguments: [String], on: Bool = true, blocked: Set<String> = ["com.example.workchat"], patience: Int32 = 2000, keys: HistoryKeySource? = nil) -> Result {
+        let output = ShareCommand.run(arguments, host: .init(settings: .init(isEnabled: on, blockedApps: blocked), directory: directory, keys: keys ?? .sample(in: directory), appVersion: "9.9.9", timeZone: TimeZone(identifier: "Asia/Tokyo")!, patience: patience))
         // 成功只写 stdout，失败只写 stderr，而且都是一个完整的 JSON。
         #expect(output.status == 0 ? output.stderr.isEmpty && !output.stdout.isEmpty : output.stdout.isEmpty && !output.stderr.isEmpty)
         let body = output.status == 0 ? output.stdout : output.stderr
@@ -51,6 +51,84 @@ import Testing
         // 关着时连历史库都不打开：换成一个坏文件，也还是只说没打开。
         try Data("不是数据库".utf8).write(to: directory.appendingPathComponent("clips.sqlite"))
         #expect(run("status", on: false).status == 0 && run("clips", "list", on: false).code == "off")
+    }
+
+    // MARK: 密钥
+
+    /// 关着时历史库和密钥都不碰。开着时只读给它的那一份，自己建不出密钥。
+    @Test func onlyReadsTheKeyWhileOn() async throws {
+        defer { clean() }
+        let id = try await ClipStore(directory: directory).save(image(makeImage(40, 30)), at: base)
+        let use = KeyUse(), keys = use.watching(.sample(in: directory)), out = directory.appendingPathComponent("a.png").path
+        for arguments in [["status"], ["clips", "list"], ["clips", "show", "\(id)"], ["clips", "image", "\(id)", "--out", out]] { #expect(run(arguments, on: false, keys: keys).code != "unavailable") }
+        #expect(use.reads == 0 && use.creates == 0, "关着时不去拿密钥")
+        #expect(run(["clips", "list"], keys: keys).ids == [id] && use.reads == 1)
+        #expect(run(["clips", "image", "\(id)", "--out", out], keys: keys).status == 0 && use.reads == 2 && use.creates == 0)
+    }
+
+    /// 开关开着，钥匙串里却没有给命令的那一份（用户关过、删过，或者开关是被别的程序改的）：读不了，也不会自己建一把。
+    @Test func withoutTheSharedKeyNothingIsReadable() async throws {
+        defer { clean() }
+        let id = try await ClipStore(directory: directory).save(text("一句普通的话"), at: base)
+        let file = directory.appendingPathComponent("clips.sqlite"), before = digest(file), use = KeyUse()
+        let missing = use.watching(HistoryKeySource(read: { nil }, create: { .random() }))
+        let refused = HistoryKeySource(read: { throw StoreError(description: "钥匙串没有给") }, create: { .random() })
+        for keys in [missing, refused, .fixed(.random())] {
+            for arguments in [["status"], ["clips", "list"], ["clips", "show", "\(id)"], ["clips", "image", "\(id)", "--out", directory.path + "/a.png"]] {
+                let result = run(arguments, keys: keys)
+                #expect(result.code == "unavailable" && result.status == 8 && !result.raw.contains("普通"), "\(arguments)")
+            }
+        }
+        #expect(use.reads == 4 && use.creates == 0 && digest(file) == before)
+        #expect(fileNames(in: directory) == ["clips.sqlite", "sample.key"])
+        // 还没有历史库时当成空的，密钥也不去取。
+        try FileManager.default.removeItem(at: file)
+        #expect(run(["clips", "list"], keys: missing).ids.isEmpty && use.reads == 4)
+    }
+
+    /// 旧版留下的明文库，命令不读：等应用打开一次，换成加密的。
+    @Test func plaintextLibraryFromOldVersionsIsNotRead() throws {
+        defer { clean() }
+        let old = try LegacyLibrary(directory: directory)
+        try old.save(text("旧版记下的一句话"), at: base)
+        old.close()
+        let file = directory.appendingPathComponent("clips.sqlite"), before = digest(file), use = KeyUse()
+        for arguments in [["status"], ["clips", "list"], ["clips", "show", "1"]] {
+            let result = run(arguments, keys: use.watching(.fixed(.random())))
+            #expect(result.code == "unavailable" && !result.raw.contains("旧版"))
+        }
+        #expect(use.reads == 0 && digest(file) == before)
+    }
+
+    /// 库里被改过、解不开的条目，和不该给的一样不给。
+    @Test func unreadableRowsAreWithheld() async throws {
+        defer { clean() }
+        let store = try ClipStore(directory: directory)
+        for index in 1...4 { try await store.save(text("第 \(index) 句可以给的话"), at: base.addingTimeInterval(Double(index))) }
+        let db = try Database(path: directory.appendingPathComponent("clips.sqlite").path)
+        // 2：正文改了一个字节。3：来源换成了别的条目的。4：种类被改了。
+        var broken = try #require(try db.query("SELECT text FROM clip WHERE id=2") { $0.blob(0) }.first)
+        broken[broken.count - 1] ^= 1
+        try db.run("UPDATE clip SET text=? WHERE id=2", [.blob(broken)])
+        try db.execute("UPDATE clip SET apps=(SELECT apps FROM clip WHERE id=1) WHERE id=3")
+        try db.execute("UPDATE clip SET kind='link' WHERE id=4")
+        let list = run("clips", "list")
+        #expect(list.ids == [1] && list.json["withheld"] as? Int == 3)
+        #expect(run("status").json["count"] as? Int == 1)
+        for id in 2...4 { #expect(run("clips", "show", "\(id)").code == "not-allowed") }
+    }
+
+    /// 很长的正文：字数照样数得全，只是不整个读进来。
+    @Test func countsVeryLongTextWithoutLoadingItAll() async throws {
+        defer { clean() }
+        let store = try ClipStore(directory: directory)
+        let plain = try await store.save(text(String(repeating: "长", count: 300_000)), at: base)
+        let faces = try await store.save(text(String(repeating: "😀", count: 250_000)), at: base.addingTimeInterval(1))
+        for (id, count) in [(plain, 300_000), (faces, 250_000)] {
+            let clip = run("clips", "show", "\(id)").clip
+            #expect(clip["characters"] as? Int == count && clip["truncated"] as? Bool == true && (clip["text"] as? String)?.unicodeScalars.count == 200_000)
+        }
+        #expect(run("clips", "list").clips.map { $0["characters"] as? Int } == [250_000, 300_000])
     }
 
     /// 设置读不出来、类型不对，都当没打开。
@@ -116,16 +194,19 @@ import Testing
             #expect(run("clips", "show", "\(first)").code == "not-allowed")
             #expect(try await store.items().map(\.sourceBundleID) == ["com.apple.Notes", "com.apple.Notes"], "应用里看到的来源照旧是最后一次")
         }
-        // 旧版建的库没有这张表：能读，按最后一次的来源判断。再用新版打开、又复制一次，原来那个来源也补记下来。
-        let file = directory.appendingPathComponent("clips.sqlite").path
-        try Database(path: file).execute("DROP TABLE clip_source")
-        try Database(path: file).execute("UPDATE clip SET source='com.example.workchat' WHERE id=2")
-        #expect(run("clips", "list").ids == [1])
+        // 很早的版本只记最后一次的来源：换成加密的以后，按那一次判断。之后再复制一次，原来那个来源也还记着。
+        clean()
+        let old = try LegacyLibrary(directory: directory, sideTables: false)
+        try old.save(text("一直在备忘录里的话"), at: base)
+        try old.save(text("只在群里说过的话", "com.example.workchat"), at: base.addingTimeInterval(1))
+        old.close()
         let store = try ClipStore(directory: directory)
-        try await store.save(text("一直在备忘录里的话"), at: base.addingTimeInterval(20))
+        #expect(run("clips", "list").ids == [1])
+        try await store.save(text("只在群里说过的话"), at: base.addingTimeInterval(20))
+        #expect(try await store.items().map(\.sourceBundleID) == ["com.apple.Notes", "com.apple.Notes"])
         #expect(run("clips", "show", "2").code == "not-allowed")
         try await store.delete(id: 2)
-        #expect(try Database(path: file).query("SELECT COUNT(*) FROM clip_source WHERE clip_id=2") { $0.int(0) } == [0], "删掉时一起删")
+        #expect(run("clips", "show", "2").code == "not-found" && run("clips", "list").json["withheld"] as? Int == 0, "删掉时一起删")
     }
 
     /// 要紧的内容在 20 万字附近也不漏，搜也搜不到没判断过的那部分。
@@ -307,7 +388,7 @@ import Testing
         #expect(run("clips", "list").ids.isEmpty && run("status").json["count"] as? Int == 0 && run("clips", "show", "1").code == "not-found")
         #expect(!FileManager.default.fileExists(atPath: directory.path), "没有历史时也不建文件")
         _ = try ClipStore(directory: directory)
-        try Database(path: directory.appendingPathComponent("clips.sqlite").path).execute("PRAGMA user_version=2")
+        try Database(path: directory.appendingPathComponent("clips.sqlite").path).execute("PRAGMA user_version=3")
         #expect(run("clips", "list").code == "unavailable")
     }
 

@@ -26,10 +26,24 @@ struct ShareBlocks: View {
     @Bindable var settings: AppSettings
     @State private var linked = CommandLink.existing()
     @State private var copied = false
+    /// 开关没拨成，或者命令现在拿不到密钥时要说的话。
+    @State private var problem: String?
+    @State private var isLocked = false
 
     var body: some View {
         Block("给别的软件看", note: "给出去以后就不归「捎带」管了：对方要是交给 AI，内容也会跟着发过去。这个开关只管用命令来问的软件，拦不住恶意软件。") {
-            SwitchRow("让这台电脑上别的软件读剪贴板历史", detail: "它们用命令 shaodai 来问，能看到：文字和链接的全文、图片、文件的名字，以及什么时候、从哪个应用复制的。只能看，不能改，也不能删。", isOn: $settings.sharesHistory)
+            SwitchRow("让这台电脑上别的软件读剪贴板历史", detail: "它们用命令 shaodai 来问，能看到：文字和链接的全文、图片、文件的名字，以及什么时候、从哪个应用复制的。只能看，不能改，也不能删。", isOn: Binding(get: { settings.sharesHistory }, set: { value in
+                // 历史是加密的：打开时给命令一份密钥，关掉时收回。
+                problem = HistoryAccess.setSharing(value, in: settings)
+                isLocked = HistoryAccess.isCommandLocked(sharing: settings.sharesHistory)
+            }))
+            if let problem {
+                Line()
+                Row("没有做成", detail: problem, symbol: "exclamationmark.triangle") { EmptyView() }
+            } else if isLocked {
+                Line()
+                Row("命令现在读不了", detail: "钥匙串里给命令的那一份密钥不在了。把上面的开关关掉，再打开一次。", symbol: "exclamationmark.triangle") { EmptyView() }
+            }
             Line()
             Row("永远不给", detail: "从密码管理器、钥匙串复制的；看着像密钥、密码、验证码、银行卡号、身份证号的；不知道从哪个应用复制的。对方只知道有几条没给。图片里写了什么看不出来，会照样给。") { EmptyView() }
             if settings.sharesHistory {
@@ -45,6 +59,7 @@ struct ShareBlocks: View {
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in linked = CommandLink.existing() }
             }
         }
+        .task { isLocked = HistoryAccess.isCommandLocked(sharing: settings.sharesHistory) }
         Block(title: "不给哪些应用的", note: "从这些应用复制的，「捎带」照样记，只是不给别的软件看。同一段内容只要从名单里的应用复制过一次，就整条不给；这一版以前的旧记录，只知道最后一次是从哪里复制的。") {
             Button("添加应用…") { if let id = AppPicker.choose(), !settings.shareBlockedApps.contains(id) { settings.shareBlockedApps.append(id) } }.buttonStyle(PanelButton(isSmall: true))
         } content: {
@@ -62,8 +77,10 @@ struct ShareBlocks: View {
     }
 
     private var commandNote: String {
-        if let linked { return "已经链接到 \(linked)。" }
+        // 历史的密钥在钥匙串里，给命令的是另存的一份。系统认的是哪个程序来取，所以第一次会问。
+        let asks = "第一次用时，系统可能会问要不要让 shaodai 用钥匙串里的密钥：输入登录密码，选「始终允许」。"
+        if let linked { return "已经链接到 \(linked)。" + asks }
         if CommandLink.isTemporary { return "先把「捎带」拖进「应用程序」，再从那里打开，才能链接。" }
-        return "把拷贝的这一句粘到终端里运行，别的软件才找得到它。会链接到 ~/.local/bin。"
+        return "把拷贝的这一句粘到终端里运行，别的软件才找得到它。会链接到 ~/.local/bin。" + asks
     }
 }

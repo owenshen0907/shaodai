@@ -11,15 +11,18 @@ public struct ShareCommand {
     public struct Host {
         public var settings: ShareSettings
         public var directory: URL
+        /// 历史的密钥从哪里拿。正式的命令行只认钥匙串里给它的那一份，用户关掉开关时那一份就没了。
+        public var keys: HistoryKeySource
         public var appVersion: String
         public var appBuild: String?
         public var appName: (String) -> String?
         public var timeZone: TimeZone
         /// 历史库被占着时最多等多少毫秒。
         public var patience: Int32
-        public init(settings: ShareSettings, directory: URL, appVersion: String, appBuild: String? = nil, timeZone: TimeZone = .current, patience: Int32 = 2000, appName: @escaping (String) -> String? = { _ in nil }) {
+        public init(settings: ShareSettings, directory: URL, keys: HistoryKeySource, appVersion: String, appBuild: String? = nil, timeZone: TimeZone = .current, patience: Int32 = 2000, appName: @escaping (String) -> String? = { _ in nil }) {
             self.settings = settings
             self.directory = directory
+            self.keys = keys
             self.appVersion = appVersion
             self.appBuild = appBuild
             self.timeZone = timeZone
@@ -62,7 +65,7 @@ public struct ShareCommand {
             let problem = switch error {
             case let problem as Problem: problem
             case let error as StoreError where error.isBusy: Problem(.busy, "剪贴板历史正被占用，稍后再试")
-            case is StoreError: Problem(.unavailable, "剪贴板历史读不了，先打开一次「捎带」，或把它更新到最新版")
+            case is StoreError: Problem(.unavailable, "剪贴板历史读不了。先打开一次「捎带」，或把它更新到最新版；系统问要不要让 shaodai 用钥匙串里的密钥时要点允许；还不行，就在设置里把这个开关关掉再打开一次")
             default: Problem(.failed, "没有做成")
             }
             let body = try? encode(["error": ["code": problem.failure.rawValue, "message": problem.message]])
@@ -137,9 +140,10 @@ public struct ShareCommand {
 
     // MARK: 四个命令
 
+    /// 先看开关。关着时历史库和密钥都不碰。
     private func reader() throws -> ShareReader {
         guard host.settings.isEnabled else { throw Problem(.off, "没有打开。要由用户自己在「捎带」的设置 → 剪贴板里打开「让这台电脑上别的软件读剪贴板历史」") }
-        return try ShareReader(directory: host.directory, blockedApps: host.settings.blockedApps, patience: host.patience)
+        return try ShareReader(directory: host.directory, blockedApps: host.settings.blockedApps, keys: host.keys.readOnly, patience: host.patience)
     }
 
     private func status() throws -> Data {

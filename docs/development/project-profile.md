@@ -26,9 +26,10 @@
 | 访达扩展 | Bundle ID `com.owen.shaodai.finder`，消息端口 `com.owen.shaodai.finder.menu`（同时写在 `App/Finder.entitlements` 和 `FinderMenu.swift`） | 改了用户要重新打开扩展；端口名两处要一起改 |
 | 命令行 | 应用包里的 `Contents/Helpers/shaodai`，签名标识 `com.owen.shaodai.cli`；读设置里的 `sharesHistory`、`shareBlockedApps`、`excludedApps` | 用户的链接指着这个位置，挪了会断；输出格式只加字段 |
 | 签名团队 | 个人 Developer ID，由 `CODESIGN_IDENTITY` 传入 | 换团队要重新授权 |
-| 钥匙串服务名 | `com.owen.shaodai.ai`，账户为服务商标识；`com.owen.shaodai.secrets`，账户为用户起的名字 | 改了读不到旧密钥 |
+| 钥匙串服务名 | `com.owen.shaodai.ai`，账户为服务商标识；`com.owen.shaodai.secrets`，账户为用户起的名字；`com.owen.shaodai.history`（历史的密钥）和 `com.owen.shaodai.history.share`（开着「给别的软件看」时给命令行的那一份），账户都是 `key` | 改了读不到旧密钥。历史的两个改了，用户的历史就解不开了 |
 | 内置动作和模板编号 | `ActionLibrary.swift`、`Kit.swift` | 布局和快捷键靠它记，改了会失效 |
-| 数据目录 | `~/Library/Application Support/Shaodai/` | 改动要迁移；库结构版本记在 `PRAGMA user_version` |
+| 数据目录 | `~/Library/Application Support/Shaodai/` | 改动要迁移；库结构版本记在 `PRAGMA user_version`：1 是 0.9.0 及以前的明文库，2 是加密的。老版本不认 2，会停止读取，不会改它 |
+| 历史的加密格式 | `HistoryCrypto.swift`：密文开头一个字节的版本号（现在是 1），每一项绑着「哪一条的哪一栏」 | 改格式要加新版本号并保留旧版本的解法，否则已有的历史解不开 |
 | 系统权限 | 辅助功能；录屏（截图用，不给也能用系统的框选）；日历（仅添加）、提醒事项、控制备忘录，见 `App/Info.plist` 和 `App/Shaodai.entitlements` | 签名时必须带授权文件，否则系统不弹授权，直接拒绝 |
 | 扩展动作编号 | `ext:<扩展 id>/<动作 id>` | 布局靠它记位置，改了格子会失效 |
 | 更新源 | `App/Info.plist` 的 `ShaodaiUpdateFeed`，对应目录里的 `latest.json` 和安装包 | 发布过以后不能随便换：老版本只认自己带的那个地址 |

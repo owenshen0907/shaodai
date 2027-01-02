@@ -81,6 +81,13 @@ struct HistoryUsage: Equatable {
     var saved = 0
 }
 
+/// 历史打不开时，设置里要说的话。
+struct HistoryTrouble: Equatable {
+    var message: String
+    /// 密钥不在了，或者和这份历史对不上：等多久都不会好，只能由用户决定重新开始。
+    var keyIsGone = false
+}
+
 /// 设置里的一页。
 enum SettingsPage: String, CaseIterable {
     case general, popup, clipboard, capture, finder, shortcuts, grid, edges, library, ai
@@ -122,6 +129,10 @@ struct SettingsView: View {
     var clearHistory: () async -> Void
     /// 换成这套规则会删掉几条。
     var expiredCount: (RetentionPolicy) async -> Int = { _ in 0 }
+    /// 历史打不开时说明原因，给出能做的事。
+    var trouble: HistoryTrouble?
+    var retryHistory: () -> Void = {}
+    var startHistoryOver: () -> Void = {}
     var failedShortcuts: Set<String> = []
     var gesturesRefused = false
     var isAvailable: (ActionItem) -> Bool = { _ in true }
@@ -154,7 +165,7 @@ struct SettingsView: View {
         switch page {
         case .general: GeneralPage(settings: settings, permission: permission, updater: updater, isIconHidden: isIconHidden)
         case .popup: PopupPage(settings: settings)
-        case .clipboard: ClipboardPage(settings: settings, permission: permission, usage: usage, clear: clearHistory, expiredCount: expiredCount) { page = .shortcuts }
+        case .clipboard: ClipboardPage(settings: settings, permission: permission, usage: usage, clear: clearHistory, expiredCount: expiredCount, trouble: trouble, retry: retryHistory, startOver: startHistoryOver) { page = .shortcuts }
         case .capture: CapturePage(settings: settings, permission: permission) { page = .shortcuts }
         case .finder: FinderPage(settings: settings, isEnabled: permission.finderExtension, openers: openers)
         case .shortcuts: ShortcutsPage(settings: settings, isTrusted: permission.isTrusted, failed: failedShortcuts, recorder: recorder)
