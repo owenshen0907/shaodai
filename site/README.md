@@ -5,6 +5,7 @@
 - 本地看：`cd site && npx wrangler dev --local-protocol https`
 - 检查：`scripts/check_site.py`（间距刻度、引用的文件、版本和下载按钮），已接进 `scripts/check.sh`。
 - 图片是应用用示例数据出的预览图（`--render-previews`），不要换成真实截图。
+- 链接分享图 `images/share.png`（`og:image`）由 `scripts/make_share_image.swift` 用预览图拼出来，出法见脚本开头。
 
 ## 放在哪
 
