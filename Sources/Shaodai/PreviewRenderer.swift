@@ -32,7 +32,7 @@ enum PreviewRenderer {
         try await store.setPinned(true, id: pinned)
         _ = try await add(text("划词工具的难点不在弹窗，而在于从各种应用里稳定地拿到选中的文字。\n\n先问辅助功能，拿不到再按菜单里的「拷贝」，最后才模拟按键；借用过的剪贴板必须原样还回去。"), "com.apple.Safari", 40)
         _ = try await add([PasteType.png: sampleImage()], "com.apple.Preview", 300)
-        _ = try await add(text("https://github.com/p0deje/Maccy"), "com.google.Chrome", 900)
+        _ = try await add(text("https://example.com/release-notes"), "com.google.Chrome", 900)
         _ = try await add([PasteType.fileURL: URL(fileURLWithPath: "/tmp/会议纪要-12月.pdf").dataRepresentation], "com.apple.finder", 4000)
         _ = try await add(text("swift test --filter ClipStoreTests"), "com.apple.Terminal", 8000)
         _ = try await add(text("sk-proj-abcdefghijklmnopqrstuvwxyz0123456789ABCD"), "com.apple.Terminal", 9000)
@@ -100,6 +100,7 @@ enum PreviewRenderer {
         shots.append(("grid-main", overlay(nil, .e), false))
         shots.append(("grid-assistants", overlay("assistants", .q), false))
         shots.append(("grid-apple", overlay("apple", nil), false))
+        shots.append(("demo-grid-apple", overlay("apple", .q), false))
         let content = HistoryActions(available: { ActionShelf.builtIn })
         shots.append(("history-text", AnyView(HistoryView(model: textModel, actions: content)), false))
         shots.append(("history-image", AnyView(HistoryView(model: imageModel, actions: content)), false))
@@ -239,6 +240,8 @@ enum PreviewRenderer {
         """#.utf8))
         shots.append(("extension-review", AnyView(ExtensionReview(item: sample, isUpdate: false, install: {})), true))
 
+        shots += try await demos(settings, history: try await history(), actions: content, output: output)
+
         // 后面再跟一个词，就只出名字以它开头的。
         let arguments = CommandLine.arguments, only = arguments.firstIndex(of: "--render-previews").flatMap { arguments.indices.contains($0 + 2) ? arguments[$0 + 2] : nil } ?? ""
         shots.removeAll { !$0.0.hasPrefix(only) }
@@ -276,7 +279,7 @@ enum PreviewRenderer {
         let frame = CaptureFrame(frame: CGRect(origin: .zero, size: size), image: context.makeImage()!, scale: scale, windows: [front, back])
         let marks: [CaptureMark] = [
             .init(.rectangle(CGRect(x: 446, y: 176, width: 330, height: 40))), .init(.arrow(CGPoint(x: 900, y: 330), CGPoint(x: 740, y: 296))),
-            .init(.text("换这一张", CGPoint(x: 906, y: 322), CaptureRenderer.size(of: "换这一张", weight: .medium, maxWidth: 200))), .init(.mosaic(CGRect(x: 565, y: 226, width: 140, height: 30))),
+            .init(.text("换这一张", CGPoint(x: 906, y: 322), CaptureRenderer.size(of: "换这一张", weight: .medium, maxWidth: 200))), .init(.mosaic(CGRect(x: 565, y: 226, width: 129, height: 30))),
             .init(.number(1, CGPoint(x: 800, y: 196)), ink: .blue), .init(.ellipse(CGRect(x: 446, y: 352, width: 230, height: 44)), ink: .green, weight: .thin),
             .init(.pen((0..<40).map { CGPoint(x: 460 + Double($0) * 6, y: 440 + sin(Double($0) / 3) * 6) }), ink: .orange, weight: .thick),
         ]
@@ -314,7 +317,12 @@ enum PreviewRenderer {
         window.setContentSize(host.fittingSize)
         window.orderFrontRegardless()
         try await Task.sleep(for: .milliseconds(900))
-        if let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
+        // 默认按屏幕的清晰度出图。排大图要放大时，用 SHAODAI_PREVIEW_SCALE=4 指定每个点几个像素。
+        let scale = Double(ProcessInfo.processInfo.environment["SHAODAI_PREVIEW_SCALE"] ?? "") ?? 0
+        let sharper = scale > 0 ? NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(host.bounds.width * scale), pixelsHigh: Int(host.bounds.height * scale), bitsPerSample: 8,
+                                                   samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) : nil
+        sharper?.size = host.bounds.size
+        if let bitmap = sharper ?? host.bitmapImageRepForCachingDisplay(in: host.bounds) {
             host.cacheDisplay(in: host.bounds, to: bitmap)
             try bitmap.representation(using: .png, properties: [:])?.write(to: output.appendingPathComponent("\(name).png"))
         }
@@ -322,7 +330,7 @@ enum PreviewRenderer {
     }
 
     /// 把 AppKit 画的界面放进同一套出图流程。
-    private struct Wrapped: NSViewRepresentable {
+    struct Wrapped: NSViewRepresentable {
         let size: CGSize
         let make: () -> NSView
         func makeNSView(context: Context) -> NSView { make() }
