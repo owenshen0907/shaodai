@@ -10,11 +10,13 @@
 
 *Shaodai is a free, open-source macOS menu bar tool for acting on selected text, with clipboard history, annotated screenshots and Finder menu extras. The interface is in Chinese.*
 
+![选中一段英文，工具条就弹在指针旁边；点「翻译」，译文出现在选中的文字下面](site/public/images/hero.webp)
+
 ![剪贴板历史：左边按时间列出复制过的文字、图片和文件，右边是选中那条的全文](site/public/images/history.webp)
 
 ![截图标注：选中的窗口上画了方框、箭头和马赛克，下方是标注工具条](site/public/images/capture.webp)
 
-图里的内容是示例。
+图里的内容是示例。图中的翻译用的是 macOS 自带翻译，需要 macOS 15 或更高。
 
 ## 安装
 
