@@ -21,7 +21,9 @@ private func appName(_ id: String) -> String? {
 
 private var names: [String: String?] = [:]
 private var settings = ShareSettings { CFPreferencesCopyValue($0 as CFString, ShareSettings.domain as CFString, kCFPreferencesCurrentUser, kCFPreferencesAnyHost) }
-private var directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Shaodai", isDirectory: true)
+private var directory = ClipStore.standardDirectory
+// 历史是加密的。密钥只认钥匙串里给命令行的那一份：用户在设置里打开开关时才有，关掉就收回。
+private var keys = HistoryKeychain.shared
 
 #if DEBUG
 // 只有调试版认：换成编的历史和设置。正式包要是也认，别的程序就能绕过开关和名单。
@@ -29,6 +31,8 @@ if let sample = ProcessInfo.processInfo.environment["SHAODAI_SAMPLE"] {
     directory = URL(fileURLWithPath: sample, isDirectory: true)
     let values = NSDictionary(contentsOf: directory.appendingPathComponent("settings.plist"))
     settings = ShareSettings { values?[$0] }
+    // 编的历史用放在它旁边的示例密钥，不碰钥匙串。
+    keys = .sample(in: directory)
     if CommandLine.arguments.dropFirst().first == "--make-sample" {
         try await Sample.make(in: directory)
         exit(0)
@@ -37,7 +41,7 @@ if let sample = ProcessInfo.processInfo.environment["SHAODAI_SAMPLE"] {
 #endif
 
 private let output = ShareCommand.run(Array(CommandLine.arguments.dropFirst()), host: .init(
-    settings: settings, directory: directory, appVersion: appInfo("CFBundleShortVersionString") ?? "dev", appBuild: appInfo("CFBundleVersion")
+    settings: settings, directory: directory, keys: keys, appVersion: appInfo("CFBundleShortVersionString") ?? "dev", appBuild: appInfo("CFBundleVersion")
 ) { id in
     if let known = names[id] { return known }
     let name = appName(id)

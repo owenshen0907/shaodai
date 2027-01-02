@@ -58,14 +58,19 @@ public enum ClipFilter: String, CaseIterable, Identifiable, Sendable {
     static let mediaExtensions = ["png", "jpg", "jpeg", "heic", "gif", "webp", "tif", "tiff", "bmp", "svg", "psd",
                                   "mp4", "mov", "m4v", "avi", "mkv", "webm", "mp3", "m4a", "wav", "aac", "flac"]
 
-    /// 只拼写死的扩展名，不含用户输入。
+    /// 只看种类能定下来的那部分。多媒体里的文件还要看名字，名字是加密的，得解开了用 `isMedia` 判断。
     var condition: String? {
         switch self {
         case .all: nil
         case .text: "kind IN ('text','link')"
-        case .media: "(kind='image' OR (kind='file' AND (" + Self.mediaExtensions.map { "lower(text)||char(10) LIKE '%.\($0)'||char(10)||'%'" }.joined(separator: " OR ") + ")))"
+        case .media: "kind IN ('image','file')"
         case .file: "kind='file'"
         }
+    }
+
+    /// 一行一个路径，有一个是图片、影片或声音就算。
+    static func isMedia(paths: String) -> Bool {
+        paths.lowercased().split(separator: "\n", omittingEmptySubsequences: false).contains { path in mediaExtensions.contains { path.hasSuffix(".\($0)") } }
     }
 }
 

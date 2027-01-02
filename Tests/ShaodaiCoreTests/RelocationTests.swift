@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import ShaodaiCore
 
-/// 全在临时目录里，用假数据，不碰真实的历史。
+/// 全在临时目录里，用假数据，不碰真实的历史和钥匙串。
 @Suite struct RelocationTests {
     private func folders(_ body: (_ old: URL, _ new: URL) async throws -> Void) async throws {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent("shaodai-move-\(UUID().uuidString)")
@@ -15,11 +15,11 @@ import Testing
 
     @Test func bringsHistoryStillInTheLogAndLeavesTheOldOneAlone() async throws {
         try await folders { old, new in
-            // 旧的那一份还开着，刚记下的内容只在 -wal 里。
-            let running = try ClipStore(directory: old)
-            let pinned = try await running.save(draft("假的第一条"))
-            try await running.setPinned(true, id: pinned)
-            _ = try await running.save(draft("假的第二条"))
+            // 旧的那一份还开着，刚记下的内容只在 -wal 里。「顺手」的历史是明文的。
+            let running = try LegacyLibrary(directory: old)
+            let pinned = try running.save(draft("假的第一条"), at: Date(timeIntervalSince1970: 1_798_000_000))
+            try running.db.run("UPDATE clip SET pinned=1 WHERE id=?", [.int(pinned)])
+            try running.save(draft("假的第二条"), at: Date(timeIntervalSince1970: 1_798_000_001))
             try Data("布局".utf8).write(to: old.appendingPathComponent("layout.json"))
             try FileManager.default.createDirectory(at: old.appendingPathComponent("Extensions"), withIntermediateDirectories: true)
             try Data("扩展".utf8).write(to: old.appendingPathComponent("Extensions/a.json"))
@@ -31,16 +31,23 @@ import Testing
             try Relocation.copy(from: old, to: new)
             #expect(!Relocation.isNeeded(from: old, to: new), "搬过一次就不再搬")
 
-            let moved = try await ClipStore(directory: new).items()
-            #expect(Set(moved.map(\.title)) == ["假的第一条", "假的第二条"] && moved.first { $0.pinned }?.title == "假的第一条")
+            // 搬过来的先是明文，应用一打开就换成加密的。
+            let marks = ["假的第一条", "假的第二条"].map { Data($0.utf8) }
+            #expect(try Database(path: new.appendingPathComponent("clips.sqlite").path).userVersion() == 1 && !plaintextLeft(in: new, marks).isEmpty)
+            do {
+                let moved = try await ClipStore(directory: new).items()
+                #expect(Set(moved.map(\.title)) == ["假的第一条", "假的第二条"] && moved.first { $0.pinned }?.title == "假的第一条")
+            }
+            #expect(try Database(path: new.appendingPathComponent("clips.sqlite").path).userVersion() == 2 && plaintextLeft(in: new, marks) == [])
             #expect(try Data(contentsOf: new.appendingPathComponent("layout.json")) == Data("布局".utf8))
             #expect(try Data(contentsOf: new.appendingPathComponent("Extensions/a.json")) == Data("扩展".utf8))
             #expect(!FileManager.default.fileExists(atPath: new.appendingPathComponent("unknown.bin").path))
             let mode = { try FileManager.default.attributesOfItem(atPath: $0)[.posixPermissions] as? Int }
             #expect(try mode(new.path) == 0o700 && mode(new.appendingPathComponent("clips.sqlite").path) == 0o600)
 
+            // 旧的那一份原样留着，还是明文：删不删由用户决定，设置里会提醒。
             #expect(try Data(contentsOf: old.appendingPathComponent("clips.sqlite")) == before)
-            #expect(try await running.items().count == 2)
+            #expect(try running.count() == 2 && ClipStore.count(in: old) == 2 && !plaintextLeft(in: old, marks).isEmpty)
         }
     }
 

@@ -30,6 +30,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var recognition: Task<Void, Never>?
     private var warnedAboutClipboard = false
     private var storeError: String?
+    /// 历史正在打开。旧版留下的明文历史要先加密，可能要几秒。
+    private var opening: Task<Void, Never>?
+    /// 历史还没打开时复制的内容，打开后补记。
+    private var waiting: [(items: [[String: Data]], source: String?, date: Date)] = []
+    private var trouble: HistoryTrouble?
+    private var retries = 0
     private var lastRetention: RetentionPolicy?
     /// 工具条的次序是哪天排的。
     private var usedAsOf: Date?
@@ -214,14 +220,16 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func settingsView(_ page: SettingsPage, choosingKit: Bool = false) -> SettingsView {
         SettingsView(settings: settings, permission: permission,
-                     usage: { [store, settings] in
-                         guard let store, let all = try? await store.usage(), let archived = try? await store.archivedCount(before: settings.archiveEdge) else { return .init() }
+                     usage: { [weak self, settings] in
+                         // 历史可能晚一点才打开，用的时候再看。
+                         guard let store = self?.store, let all = try? await store.usage(), let archived = try? await store.archivedCount(before: settings.archiveEdge) else { return .init() }
                          return .init(count: all.count, archived: archived, bytes: all.bytes, saved: (try? await store.bytesSaved()) ?? 0)
                      },
                      clearHistory: { [weak self] in
                          do { try await self?.store?.clear() } catch { self?.toast.show("没有清空成功：\(error)") }
                          if self?.history?.isVisible == true { self?.history?.model.reload() }
-                     }, expiredCount: { [store] in (try? await store?.expiredCount($0)) ?? 0 }, failedShortcuts: failedShortcuts,
+                     }, expiredCount: { [weak self] in (try? await self?.store?.expiredCount($0)) ?? 0 },
+                     trouble: trouble, retryHistory: { [weak self] in self?.setUpHistory() }, startHistoryOver: { [weak self] in self?.startHistoryOver() }, failedShortcuts: failedShortcuts,
                      gesturesRefused: gestures.isRefused, isAvailable: { [weak self] in self?.runner.isAvailable($0) ?? true }, recorder: recorder, isIconHidden: isIconHidden, updater: updater, openers: finder.installed(), choosingKit: choosingKit, page: page)
     }
 
@@ -685,47 +693,113 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     // MARK: 历史
 
+    /// 历史库加密存着，密钥在钥匙串里。打开放在后台：旧版留下的明文历史要在这时换成加密的，历史多的话要几秒。
+    /// 打不开时应用照常用，只是没有历史；库文件不动，下次打开或者用户来要历史时再试。
     private func setUpHistory() {
+        guard store == nil, opening == nil else { return }
+        clipboard.onCapture = { [weak self] items, source in self?.capture(items, source: source) }
+        HistoryAccess.reconcile(sharing: settings.sharesHistory)
+        let directory = AppSettings.supportDirectory, keys = HistoryAccess.keys(in: directory, sharing: settings.sharesHistory)
+        opening = Task {
+            let result = await Task.detached { Result { try ClipStore(directory: directory, keys: keys) } }.value
+            opening = nil
+            switch result {
+            case .success(let store): historyReady(store)
+            case .failure(let error): historyFailed(error)
+            }
+        }
+    }
+
+    private func historyReady(_ store: ClipStore) {
+        self.store = store
+        (storeError, trouble, retries) = (nil, nil, 0)
+        let model = HistoryModel(store: store)
+        model.archiveEdge = { [settings] in settings.archiveEdge }
+        history = HistoryPanelController(model: model, actions: .init(
+            available: { [weak self] in
+                guard let self else { return [] }
+                return settings.shelves.map { ActionShelf(title: $0.title, actions: $0.actions.filter(self.runner.isAvailable)) }
+            },
+            paste: { [weak self] item, plain in self?.use(item, plain: plain, paste: true) },
+            pasteMany: { [weak self] in self?.pasteTogether($0) },
+            copy: { [weak self] item in self?.use(item, plain: false, paste: false) },
+            togglePin: { [weak self] item in self?.change { try await $0.setPinned(!item.pinned, id: item.id) } },
+            delete: { [weak self] item in self?.change { try await $0.delete(id: item.id) } },
+            recognise: { [weak self] item in self?.recognise(item) },
+            run: { [weak self] action, item in self?.run(action, on: item) },
+            keep: { [weak self] in self?.keep($0) },
+            pasteSecret: { [weak self] in self?.pasteSecret($0) },
+            deleteSecret: { [weak self] in self?.deleteSecret($0) }))
+        history?.preferredPlace = { [settings] in settings.historyPlace }
+        // 打开之前复制的补记进去，时间按复制的那一刻算。
+        let pending = waiting
+        waiting = []
+        for entry in pending { capture(entry.items, source: entry.source, at: entry.date) }
+        refreshUse()
+        let policy = settings.retention
+        Task { _ = try? await store.prune(policy); reduceImages() }
+        refreshSettingsWindow()
+    }
+
+    private func historyFailed(_ error: Error) {
+        let problem = error as? StoreError, message = problem?.description ?? error.localizedDescription
+        storeError = message
+        trouble = HistoryTrouble(message: message, keyIsGone: problem?.keyIsGone == true)
+        // 只是被别的程序占着的，过一会儿自己再试几次，这期间复制的先留着。
+        if problem?.isBusy == true, retries < 3 {
+            retries += 1
+            opening = Task {
+                try? await Task.sleep(for: .seconds(20))
+                opening = nil
+                setUpHistory()
+            }
+            return
+        }
+        waiting = []
+        toast.show("剪贴板历史现在用不了，以前的历史没有动。\(message)", seconds: 10)
+        refreshSettingsWindow()
+    }
+
+    /// 密钥不在了、解不开的历史放到一边，重新开始记。旧的只改名，不删。
+    private func startHistoryOver() {
+        guard store == nil, opening == nil, trouble?.keyIsGone == true else { return }
         do {
-            let store = try ClipStore(directory: AppSettings.supportDirectory)
-            self.store = store
-            let model = HistoryModel(store: store)
-            model.archiveEdge = { [settings] in settings.archiveEdge }
-            history = HistoryPanelController(model: model, actions: .init(
-                available: { [weak self] in
-                    guard let self else { return [] }
-                    return settings.shelves.map { ActionShelf(title: $0.title, actions: $0.actions.filter(self.runner.isAvailable)) }
-                },
-                paste: { [weak self] item, plain in self?.use(item, plain: plain, paste: true) },
-                pasteMany: { [weak self] in self?.pasteTogether($0) },
-                copy: { [weak self] item in self?.use(item, plain: false, paste: false) },
-                togglePin: { [weak self] item in self?.change { try await $0.setPinned(!item.pinned, id: item.id) } },
-                delete: { [weak self] item in self?.change { try await $0.delete(id: item.id) } },
-                recognise: { [weak self] item in self?.recognise(item) },
-                run: { [weak self] action, item in self?.run(action, on: item) },
-                keep: { [weak self] in self?.keep($0) },
-                pasteSecret: { [weak self] in self?.pasteSecret($0) },
-                deleteSecret: { [weak self] in self?.deleteSecret($0) }))
-            history?.preferredPlace = { [settings] in settings.historyPlace }
-            clipboard.onCapture = { [weak self] items, source in self?.capture(items, source: source) }
-        } catch { storeError = "\(error)" }
+            try ClipStore.setAside(in: AppSettings.supportDirectory)
+            retries = 0
+            setUpHistory()
+        } catch { toast.show("没有把旧的历史挪开：\(error)") }
     }
 
     @objc private func toggleHistory() {
-        guard let history else { return toast.show(storeError ?? "历史暂时不可用") }
+        guard let history else {
+            if opening != nil { return toast.show("历史正在打开，以前的历史多的话要等几秒") }
+            // 上次没打开的，用户来要时再试一次。密钥不在了的等多久都一样，要去设置里决定。
+            if trouble?.keyIsGone != true {
+                retries = 0
+                setUpHistory()
+            }
+            return toast.show(storeError ?? "历史暂时不可用")
+        }
         popup.hide()
         statusPanel.hide()
         history.toggle()
     }
 
-    private func capture(_ items: [[String: Data]], source: String?) {
-        guard let store else { return }
+    private func capture(_ items: [[String: Data]], source: String?, at date: Date = Date()) {
+        guard let store else {
+            // 只留最近的几十次，免得一直打不开时越攒越多。
+            if opening != nil {
+                waiting.append((items, source, date))
+                if waiting.count > 40 { waiting.removeFirst() }
+            }
+            return
+        }
         let policy = settings.retention
         Task {
             do {
                 // 图片转码和写盘都不占主线程。
                 guard let draft = await Task.detached(operation: { ClipDraftBuilder.build(items: items, sourceBundleID: source) }).value else { return }
-                try await store.save(draft)
+                try await store.save(draft, at: date)
                 try await store.prune(policy)
                 if draft.kind == .image { reduceImages() }
             } catch { toast.show("这次复制没有记进历史：\(error)") }

@@ -5,6 +5,7 @@
 ## 目录
 
 - `Sources/ShaodaiCore/`：不依赖界面的逻辑——动作库与岗位模板、九宫格布局、手势判断、快捷键表、文字处理、扩展解析、弹窗定位、剪贴板解析与存储、更新说明的解析与判断、快捷键建议、今日小结、免打扰名单、AI 请求。改这里要带单元测试。
+- 历史加密：`ShaodaiCore/HistoryCrypto.swift` 管密钥、加解密和钥匙串，`HistorySealing.swift` 把旧版的明文库换成加密的，`ClipStore` 落盘前加密、读出来解密。应用这边的密钥从哪来、给不给命令行一份，在 `HistoryAccess.swift`。设计和取舍见 [docs/design/interaction.md](docs/design/interaction.md) 的「历史加密」。
 - `Sources/Shaodai/`：应用本身，默认在主线程；辅助功能调用都放在 `AXReader`（actor）里。
 - 设置：每页一个 `…Page`，由 `SettingsView.swift` 的侧栏切换；页面用 `SettingsKit.swift` 的 `Page`、`Block`、`Row` 拼，不要另写样式。
 - 截图：`Capture*.swift`。选区、标注和工具条位置的判断在 `ShaodaiCore/Capture.swift`，`CaptureView` 只管收事件和画。屏幕上看到的和存下来的都走 `CaptureRenderer`。
@@ -13,7 +14,7 @@
 - 命令行 `shaodai`：给别的软件只读地问历史，格式见 [docs/cli.md](docs/cli.md)。`ShaodaiCore/ShareCommand.swift` 管参数和输出，`ShareReader` 读库，`ShareGuard` 和 `SensitiveText` 判断哪些不给；`Sources/ShaodaiCLI/` 只是入口，不要放逻辑，也不要引用应用的代码。
 - `App/Art/`：空状态的小插画，每张拆成墨色和球两个蒙版，颜色由 `Look.swift` 的 `Artwork` 上。
 - `site/`：下载页，纯静态，说明和间距规则见 [site/README.md](site/README.md)。
-- `Tests/`：剪贴板测试用独立命名的剪贴板，不碰系统剪贴板；AI 测试用假网络层。
+- `Tests/`：剪贴板测试用独立命名的剪贴板，不碰系统剪贴板；AI 测试用假网络层；历史库放临时目录，密钥用临时的（`ClipStore(directory:)` 或 `.fixed`、`.file`），不碰真实的历史和钥匙串条目。
 
 ## 动作怎么走
 
@@ -64,6 +65,14 @@
 - 不给的内容只能回一个全库总数 `withheld`，不能随筛选变，也不能说原因，否则能试出来。改输出格式只能加字段。
 - 应用包里的命令放在 `Helpers`，不能放进 `MacOS`：磁盘不分大小写，`shaodai` 会盖掉 `Shaodai`。
 - 任何日志、报错都不能带选中内容、剪贴板内容和密钥。
+- 历史库里的标题、正文、数据、缩略图、来源应用都是密文，写进去前必须过 `HistoryKey.seal`，并且要带上「哪一条的哪一栏」（`Sealed`）。新加一栏内容不能直接存明文；要在 SQL 里比较、筛选、排序的，只能是编号、种类、时间、大小这些本来就不加密的。
+- 不能在 SQL 里对正文用 `LIKE`、`=`、`substr` 取字：拿到的是密文。搜索、按内容删除、去重分别走 `Match`、解开再比、`HistoryKey.mark`。
+- 密钥找不到时绝不能自动新建一把：旧历史会永远解不开。只有全新的库、或者正在把明文库换成加密的时才建。钥匙串报错（锁着、被拒绝、条目坏了）不算「没有」。
+- 明文库换成加密的，只能是「在旁边建好、核对、一步换过去」。不要改成原地一条条改写：中途断了会留下半明半密的库。换之前旧库只读。
+- 开发、测试、演练都不能碰真实的钥匙串条目（`com.owen.shaodai.history`、`com.owen.shaodai.history.share`）。`ClipStore(directory:)` 用的是放在数据旁边的样例密钥，只给测试和样例数据用，它拒绝打开真实的数据目录。
+- 给命令行的那份密钥只在用户自己打开开关时存、关掉时删。不要在别处替用户存，也不要让命令行去读应用自己那一把。
+- 系统自带的 SQLite 只读打开时建不了 `-wal`、`-shm`：应用打开库以后要保证这两个文件在，否则命令行读不了。
+- 不带开关直接运行编出来的 `Shaodai`，或者打开 `dist/` 里的包，用的是这台电脑上真实的历史和钥匙串。库结构升了版本以后这是单程的：新版一打开就把历史换成新的，装着的旧版从此读不了。看界面、量内存、验命令行都有用示例数据的开关，用那些。
 
 ## 检查
 
@@ -75,7 +84,8 @@
 - 验截图：同一个程序加 `--check-capture`，真的取一次屏幕、盖一次遮罩，两秒内收起，画面不留。要有录屏授权，从终端运行借的是终端的。改 `Capture*.swift` 后必跑。
 - 验窗口在最前：同一个程序加 `--check-front`，开一个空窗口看排第几，不到一秒收起。跑的时候要有别的应用在前面。
 - 验右键菜单：`dist/捎带.app/Contents/MacOS/Shaodai --check-finder`，在扩展自己的沙盒里问一次菜单。改 `FinderMenu*.swift`、`Sources/ShaodaiFinder/` 或两份 `App/Finder*` 后必跑。
-- 验命令行：`scripts/cli_drill.sh`，用编的历史把每个命令真跑一遍，约 10 秒；加 `--show` 看输出。改 `Share*.swift`、`SensitiveText.swift`、`ClipStore.swift` 或 `Sources/ShaodaiCLI/` 后必跑。
+- 验命令行：`scripts/cli_drill.sh`，用编的历史把每个命令真跑一遍，约 10 秒；加 `--show` 看输出。改 `Share*.swift`、`SensitiveText.swift`、`ClipStore.swift`、`History*.swift` 或 `Sources/ShaodaiCLI/` 后必跑。
+- 量搜索和旧库加密的耗时：`SHAODAI_TIMING=1 swift test -c release -Xswiftc -enable-testing --filter HistoryTimingTests`，数据是编的，约十分钟。改了搜索或加解密后跑一次，数字记进设计说明。
 - 验翻译：同一个程序加 `--check-translation`，列出语言包装了没有，装了的真的弹卡片翻一句自带的例句。改 `SystemTranslation.swift`、`ResultCard.swift` 后必跑；不替用户下载语言包。
 - 看授权：`open -n -W dist/捎带.app --stdout <文件> --args --diagnose`。
 - 取词、粘贴、悬停效果只能在授权后的真机上验，单元测试覆盖不到。
