@@ -60,6 +60,11 @@ enum Palette {
     static let accent = NSColor(srgbRed: 0xFF / 255, green: 0xA9 / 255, blue: 0x40 / 255, alpha: 1)
     static let onAccent = NSColor(srgbRed: 0x13 / 255, green: 0x20 / 255, blue: 0x1D / 255, alpha: 1)
     static let label = NSColor(srgbRed: 0.93, green: 0.96, blue: 0.95, alpha: 1)
+    /// 底板的上下两头和凹下去的地方。`Desk` 也用这几个。
+    static let boardTop = NSColor(srgbRed: 0.165, green: 0.255, blue: 0.232, alpha: 1)
+    static let boardBottom = NSColor(srgbRed: 0.088, green: 0.146, blue: 0.132, alpha: 1)
+    static let well = NSColor(srgbRed: 0.055, green: 0.098, blue: 0.088, alpha: 1)
+    static let accentSide = NSColor(srgbRed: 0.74, green: 0.42, blue: 0.08, alpha: 1)
 }
 
 final class GridView: NSView {
@@ -84,8 +89,17 @@ final class GridView: NSView {
         var item = content.items[slot]
         if slot == .s, content.groupTitle != nil { item = .init(title: "返回", symbol: "arrow.uturn.left") }
         let isOn = slot == highlight && item != nil
-        (isOn ? Palette.accent : Palette.cell.withAlphaComponent(item == nil ? 0.45 : 1)).setFill()
-        NSBezierPath(roundedRect: rect, xRadius: 10, yRadius: 10).fill()
+        if item == nil {
+            Palette.well.withAlphaComponent(0.6).setFill()
+            NSBezierPath(roundedRect: rect, xRadius: 10, yRadius: 10).fill()
+        } else {
+            // 和面板上的键一样有厚度：先画侧面，再画上面。
+            (isOn ? Palette.accentSide : Palette.well).setFill()
+            NSBezierPath(roundedRect: rect, xRadius: 10, yRadius: 10).fill()
+            let face = CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height - 3)
+            let colors = isOn ? [NSColor(srgbRed: 1, green: 0.76, blue: 0.43, alpha: 1), Palette.accent] : [NSColor(srgbRed: 0.20, green: 0.30, blue: 0.275, alpha: 1), NSColor(srgbRed: 0.145, green: 0.225, blue: 0.205, alpha: 1)]
+            NSGradient(colors: colors)?.draw(in: NSBezierPath(roundedRect: face, xRadius: 10, yRadius: 10), angle: 90)
+        }
 
         let ink = (isOn ? Palette.onAccent : Palette.label).withAlphaComponent(item?.isAvailable == false ? 0.4 : 1)
         text(slot.letter, .systemFont(ofSize: 10, weight: .semibold), ink.withAlphaComponent(ink.alphaComponent * 0.6))

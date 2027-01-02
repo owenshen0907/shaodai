@@ -138,14 +138,16 @@ enum PreviewRenderer {
         for (label, state) in [("ready", Updater.State.ready(next)), ("current", .current), ("failed", .failed(.wrongSigner)), ("downloading", .downloading(next))] {
             shots.append(("update-\(label)", AnyView(UpdateBlock(settings: settings, updater: Updater(preview: state, version: "0.5.0")).padding(24).frame(width: 700).background(Look.page)), true))
         }
-        for label in ["day", "typing", "clear", "ai", "update"] {
+        for label in ["closed", "day", "typing", "clear", "switches", "ai", "update"] {
             if label == "update" { day = [] }
             let model = StatusModel()
             model.digest = DayDigest.build(label == "clear" ? Array(day.suffix(3)) : day, now: now)
             if label == "typing" { model.text = "明年1月8日 14:00 评审首页"; model.conflicts = 2 }
             model.confirmingAI = label == "ai"
+            if ["day", "clear", "ai"].contains(label) { model.drawer = .today }
+            if label == "switches" { model.drawer = .switches }
             if label == "update" { model.newVersion = next.version }
-            if label == "clear" { model.lit = [.keepAwake, .muteMicrophone] }
+            if ["closed", "switches"].contains(label) { model.lit = [.keepAwake, .muteMicrophone] }
             shots.append(("panel-\(label)", AnyView(StatusPanelView(model: model, historyKey: "⌃⌘V", screenshotKey: "⇧⌘A", aiName: " Claude 网页")), false))
         }
         shots.append(("history-empty", AnyView(HistoryView(model: emptyModel)), false))

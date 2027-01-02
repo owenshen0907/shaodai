@@ -28,27 +28,23 @@ final class FirstClickHostingView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
-struct PanelSurface: ViewModifier {
-    var radius: CGFloat
-    func body(content: Content) -> some View {
-        content
-            .background(.regularMaterial, in: .rect(cornerRadius: radius))
-            .overlay { RoundedRectangle(cornerRadius: radius).strokeBorder(.primary.opacity(0.12), lineWidth: 0.5) }
-            .clipShape(.rect(cornerRadius: radius))
-    }
-}
+/// 工具条和提示用的底板。这两样最常出现，用 AppKit 画，不为它们启动 SwiftUI。和 `DeskSurface` 一个样子。
+final class SurfaceView: NSView {
+    private let shine = CAGradientLayer()
 
-/// 工具条和提示用的底板。这两样最常出现，用 AppKit 画，不为它们启动 SwiftUI。
-final class SurfaceView: NSVisualEffectView {
     init(radius: CGFloat, content: NSView, insets: NSEdgeInsets) {
         super.init(frame: .zero)
-        material = .popover
-        state = .active
-        blendingMode = .behindWindow
+        appearance = NSAppearance(named: .darkAqua)
         wantsLayer = true
         layer?.cornerRadius = radius
         layer?.masksToBounds = true
-        layer?.borderWidth = 0.5
+        layer?.borderWidth = 1
+        layer?.borderColor = NSColor.white.withAlphaComponent(0.16).cgColor
+        shine.colors = [Palette.boardTop.cgColor, Palette.boardBottom.cgColor]
+        // 图层的原点在左下角，上面那头才是亮的。
+        shine.startPoint = CGPoint(x: 0.5, y: 1)
+        shine.endPoint = CGPoint(x: 0.5, y: 0)
+        layer?.addSublayer(shine)
         content.translatesAutoresizingMaskIntoConstraints = false
         addSubview(content)
         NSLayoutConstraint.activate([
@@ -61,9 +57,12 @@ final class SurfaceView: NSVisualEffectView {
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
-    override func updateLayer() {
-        super.updateLayer()
-        layer?.borderColor = NSColor.labelColor.withAlphaComponent(0.14).cgColor
+    override func layout() {
+        super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        shine.frame = bounds
+        CATransaction.commit()
     }
 }
 
@@ -132,10 +131,10 @@ private final class BarButton: NSButton {
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
     private func style() {
-        let color = hovering ? NSColor.white : .labelColor
+        let color = hovering ? Palette.onAccent : Palette.label
         contentTintColor = color
         attributedTitle = NSAttributedString(string: label.isEmpty ? "" : " \(label)", attributes: [.font: NSFont.systemFont(ofSize: 12.5), .foregroundColor: color])
-        layer?.backgroundColor = hovering ? NSColor.controlAccentColor.cgColor : nil
+        layer?.backgroundColor = hovering ? Palette.accent.cgColor : nil
     }
 
     @objc private func pressed() { press(self) }
@@ -254,8 +253,10 @@ final class DotView: NSView {
         self.press = press
         super.init(frame: CGRect(origin: .zero, size: Self.size))
         let icon = NSImageView(image: AppIcon.menuBar)
-        icon.contentTintColor = .labelColor
+        icon.contentTintColor = Palette.accent
         icon.imageScaling = .scaleProportionallyDown
+        // 图标原本比这里大，不让它把圆撑成方的。
+        for axis in [NSLayoutConstraint.Orientation.horizontal, .vertical] { icon.setContentCompressionResistancePriority(.init(1), for: axis) }
         let surface = SurfaceView(radius: Self.size.width / 2, content: icon, insets: .init(top: 6, left: 6, bottom: 6, right: 6))
         surface.frame = bounds
         surface.autoresizingMask = [.width, .height]
@@ -332,6 +333,7 @@ final class Toast {
     static func view(_ message: String, buttons: [Button]) -> NSView {
         let label = NSTextField(labelWithString: message)
         label.font = .systemFont(ofSize: 13)
+        label.textColor = Palette.label
         label.lineBreakMode = .byTruncatingTail
         label.widthAnchor.constraint(lessThanOrEqualToConstant: 460).isActive = true
         let stack = NSStackView(views: [label] + buttons.map { ToastButton($0) })
@@ -353,6 +355,7 @@ private final class ToastButton: NSButton {
         isBordered = false
         wantsLayer = true
         layer?.cornerRadius = 7
+        contentTintColor = Palette.label
         target = self
         action = #selector(pressed)
         heightAnchor.constraint(equalToConstant: 26).isActive = true
@@ -363,8 +366,8 @@ private final class ToastButton: NSButton {
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
     @objc private func pressed() { run() }
     override var wantsUpdateLayer: Bool { true }
-    override func updateLayer() { layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(isHovering ? 0.18 : 0.09).cgColor }
+    override func updateLayer() { layer?.backgroundColor = (isHovering ? Palette.accent : NSColor.white.withAlphaComponent(0.13)).cgColor }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    override func mouseEntered(with event: NSEvent) { isHovering = true }
-    override func mouseExited(with event: NSEvent) { isHovering = false }
+    override func mouseEntered(with event: NSEvent) { isHovering = true; contentTintColor = Palette.onAccent }
+    override func mouseExited(with event: NSEvent) { isHovering = false; contentTintColor = Palette.label }
 }

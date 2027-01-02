@@ -40,9 +40,9 @@ struct ResultCardView: View {
     static func height(for text: String) -> CGFloat {
         let style = NSMutableParagraphStyle()
         style.lineSpacing = 4
-        let box = (String(text.prefix(1500)) as NSString).boundingRect(with: CGSize(width: size.width - 28, height: 2000), options: [.usesLineFragmentOrigin, .usesFontLeading],
+        let box = (String(text.prefix(1500)) as NSString).boundingRect(with: CGSize(width: size.width - 52, height: 2000), options: [.usesLineFragmentOrigin, .usesFontLeading],
                                                                        attributes: [.font: NSFont.systemFont(ofSize: 13.5), .paragraphStyle: style])
-        return min(max(ceil(box.height) + 116, 136), size.height)
+        return min(max(ceil(box.height) + 126, 146), size.height)
     }
 
     var body: some View {
@@ -51,32 +51,29 @@ struct ResultCardView: View {
                 Text(model.title).font(.system(size: 13, weight: .semibold))
                 if model.phase == .waiting || model.phase == .streaming { ProgressView().controlSize(.mini) }
                 Spacer()
-                Button { model.pinned.toggle() } label: { Image(systemName: model.pinned ? "pin.fill" : "pin") }
-                    .help(model.pinned ? "取消固定" : "固定，点别处也不关闭")
-                Button(action: close) { Image(systemName: "xmark") }.help("关闭（Esc）")
+                EngravedButton(symbol: model.pinned ? "pin.fill" : "pin", help: model.pinned ? "取消固定" : "固定，点别处也不关闭") { model.pinned.toggle() }
+                CloseButton(action: close)
             }
-            .buttonStyle(.borderless)
-            .padding(.horizontal, 14)
-            .frame(height: 38)
-            Divider()
-            content.frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.leading, 16).padding(.trailing, 10)
+            .frame(height: 44)
+            content.frame(maxWidth: .infinity, maxHeight: .infinity).modifier(PaperSurface()).padding(.horizontal, 12)
+                .padding(.bottom, model.phase == .done || model.phase == .streaming ? 0 : 12)
             if model.phase == .done || model.phase == .streaming {
-                Divider()
                 HStack(spacing: 8) {
-                    Button("复制", action: copy)
+                    Button("复制", action: copy).buttonStyle(PanelButton(isPrimary: true, isSmall: true))
                     if model.canReplace { Button("替换原文", action: replace) }
                     Spacer()
                     if let name = model.alternative { Button("用 \(name) 重译", action: useAlternative) } else if model.canRetry { Button("重新生成", action: retry) }
                 }
-                .controlSize(.small)
+                .buttonStyle(PanelButton(isSmall: true))
                 .disabled(model.phase != .done)
-                .padding(.horizontal, 14)
-                .frame(height: 40)
+                .padding(.horizontal, 12)
+                .frame(height: 44)
             }
         }
         .frame(width: Self.size.width).frame(maxHeight: .infinity)
         .background { if let job = model.job { TranslationHost(job: job) { translated(job, $0) } } }
-        .modifier(PanelSurface(radius: 12))
+        .modifier(DeskSurface(radius: 16))
     }
 
     @ViewBuilder private var content: some View {

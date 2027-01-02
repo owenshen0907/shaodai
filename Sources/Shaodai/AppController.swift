@@ -48,6 +48,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if CommandLine.arguments.contains("--check-shortcuts") { return ShortcutCheck.run() }
         if CommandLine.arguments.contains("--check-capture") { return CaptureCheck.run() }
         if CommandLine.arguments.contains("--check-finder") { return FinderCheck.run() }
+        if CommandLine.arguments.contains("--check-front") { return FrontCheck.run() }
         if CommandLine.arguments.contains("--check-translation") { return TranslationCheck.run() }
         if CommandLine.arguments.contains("--occupy-shortcut") { return ShortcutCheck.occupy() }
         if CommandLine.arguments.contains("--update-drill") {
@@ -55,6 +56,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return UpdateDrill.run()
         }
         if CommandLine.arguments.contains("--update-drill-done") { return UpdateDrill.finish() }
+        // 认不出的开关不能当成正常打开：直接跑的程序没有应用标识，下面那道拦不住，会和正式的一起写历史。
+        if let unknown = CommandLine.arguments.dropFirst().first(where: { $0.hasPrefix("--") }) {
+            FileHandle.standardError.write(Data("不认识 \(unknown)\n".utf8))
+            exit(2)
+        }
         // 同时开两份会重复弹窗、重复记录。
         if let id = Bundle.main.bundleIdentifier,
            NSRunningApplication.runningApplications(withBundleIdentifier: id).contains(where: { $0 != .current }) { return NSApp.terminate(nil) }
@@ -231,8 +237,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         SettingsView.show(settingsView(page, choosingKit: choosingKit), in: window)
         if settingsWindow == nil { window.center() }
         settingsWindow = window
-        NSApp.activate()
-        window.makeKeyAndOrderFront(nil)
+        Front.show(window)
     }
 
     func windowWillClose(_ notification: Notification) {

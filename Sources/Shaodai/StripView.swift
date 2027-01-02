@@ -40,7 +40,7 @@ struct StripView: View {
             } else if place.isHorizontal { cards } else { rows }
         }
         .frame(width: size.width, height: size.height)
-        .modifier(PanelSurface(radius: 16))
+        .modifier(DeskSurface(radius: 18))
         .onAppear { searching = true }
     }
 
@@ -64,7 +64,7 @@ struct StripView: View {
     }
 
     private var search: some View { SearchField(text: $model.query, prompt: "直接打字就搜", focus: $searching) }
-    private var more: some View { RoundButton(symbol: "arrow.up.left.and.arrow.down.right", help: "打开大窗口：预览、存档、钥匙串（Tab）", action: expand) }
+    private var more: some View { EngravedButton(symbol: "arrow.up.left.and.arrow.down.right", help: "打开大窗口：预览、存档、钥匙串（Tab）", action: expand) }
 
     @ViewBuilder private var pasteTogether: some View {
         if !model.picked.isEmpty { Button("粘贴 \(model.picked.count) 条") { actions.pasteMany(model.picked) }.buttonStyle(PanelButton(isPrimary: true, isSmall: true)).help("按挑选的先后合成一段，每条一行（↩）") }
@@ -76,7 +76,6 @@ struct StripView: View {
             HStack(spacing: 12) {
                 KeyHint(model.isTyping ? "↩" : "1–9", "粘贴")
                 if !model.isTyping { KeyHint("空格", "挑几条一起贴") }
-                KeyHint("tab", "大窗口")
             }
             Color.clear.frame(width: 0, height: 0)
         }
@@ -113,7 +112,6 @@ struct StripView: View {
                 }.padding(.horizontal, 8).padding(.bottom, 8)
             }
             .onChange(of: model.selection) { _, id in if let id { proxy.scrollTo(id) } }
-            Divider()
             hints.frame(maxWidth: .infinity).frame(height: 32)
         }
     }
@@ -158,20 +156,20 @@ private struct StripCard: View {
                 if let id = item.sourceBundleID, let icon = AppInfo.icon(id) { Image(nsImage: icon).resizable().frame(width: 18, height: 18) }
                 Text(item.sourceBundleID.map(AppInfo.name) ?? "").font(.system(size: 11.5, weight: .medium)).lineLimit(1)
                 Spacer(minLength: 4)
-                if item.pinned { Image(systemName: "pin.fill").font(.system(size: 9)).foregroundStyle(Look.accent) }
-                Text(when).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).layoutPriority(1)
+                if item.pinned { Image(systemName: "pin.fill").font(.system(size: 9)).foregroundStyle(Color(nsColor: Palette.accentSide)) }
+                Text(when).font(.system(size: 11)).foregroundStyle(Desk.fadedInk).lineLimit(1).layoutPriority(1)
             }.padding(.horizontal, 11).frame(height: 34)
             ClipFace(item: item, thumbnail: thumbnail).padding(.horizontal, 11)
             HStack(spacing: 6) {
-                Text(meta).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+                Text(meta).font(.system(size: 11)).foregroundStyle(Desk.fadedInk).lineLimit(1)
                 Spacer(minLength: 2)
                 if let pickOrder { PickBadge(order: pickOrder) }
-                else if index < 9 { Text("\(index + 1)").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary).frame(width: 18, height: 18).background(.primary.opacity(0.07), in: .rect(cornerRadius: 5)) }
+                else if index < 9 { Text("\(index + 1)").font(.system(size: 11, weight: .semibold)).foregroundStyle(Desk.fadedInk).frame(width: 18, height: 18).background(.primary.opacity(0.07), in: .rect(cornerRadius: 5)) }
             }.padding(.horizontal, 11).frame(height: 32)
         }
         .frame(width: Self.size.width, height: Self.size.height)
-        .background(Look.card, in: .rect(cornerRadius: 13))
-        .overlay { RoundedRectangle(cornerRadius: 13).strokeBorder(selected ? Look.accent : Look.hairline, lineWidth: selected ? 2.5 : 0.5) }
+        .modifier(PaperSurface(radius: 7))
+        .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(Look.accent, lineWidth: 3).opacity(selected ? 1 : 0) }
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
     }

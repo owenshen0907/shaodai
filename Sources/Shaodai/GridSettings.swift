@@ -142,7 +142,7 @@ struct LayoutPage: View {
             if isRefused { Text("系统没有允许拦截按键，手势没有启动。请先在「通用」里完成授权。").font(.callout).foregroundStyle(Look.danger) }
         }
         .padding(14)
-        .background(Look.surface, in: .rect(cornerRadius: 12)).overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.07)) }
+        .modifier(Sheet())
     }
 
     private func usage(_ symbol: String, _ text: String, _ isOn: Binding<Bool>, enabled: Bool = true) -> some View {
@@ -150,7 +150,7 @@ struct LayoutPage: View {
             Image(systemName: symbol).frame(width: 18).foregroundStyle(.secondary)
             Text(text).foregroundStyle(isOn.wrappedValue && enabled ? .primary : .secondary)
             Spacer()
-            Toggle(text, isOn: isOn).labelsHidden().toggleStyle(.switch).controlSize(.mini).tint(Look.accent)
+            Toggle(text, isOn: isOn).labelsHidden().toggleStyle(RockerStyle())
         }
     }
 
